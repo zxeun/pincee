@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f4dce5"><title>충여 프린세스 메이커 · 캠퍼스 탐방</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="princess-theme.css"></head>
+<body>
+<div class="launch-screen title-screen" id="title-screen" role="dialog" aria-modal="true" aria-label="충여 프린세스 메이커 타이틀 화면">
+  <div class="title-image-frame">
+    <img class="title-image" src="assets/title-screen.webp" width="1402" height="1122" alt="충여 프린세스 메이커 — 소녀의 성장 이야기" draggable="false" fetchpriority="high">
+    <button type="button" id="title-start" class="title-image-start" aria-label="게임 시작하기"></button>
+    <button type="button" class="title-help" id="title-help" aria-label="게임 설명 열기" aria-haspopup="dialog" title="게임 설명">?</button>
+    <div id="title-help-hint" class="title-help-hint" hidden>처음이라면 게임 설명부터 확인해 보세요!</div>
+  </div>
+</div>
+<div class="launch-screen notice-screen" id="notice-screen" role="dialog" aria-modal="true" aria-labelledby="notice-title" aria-describedby="notice-message" hidden>
+  <section class="notice-panel">
+    <div class="notice-symbol" aria-hidden="true">!</div>
+    <h2 id="notice-title">주의문구</h2>
+    <div id="notice-message" class="notice-message">
+      <p>본 게임에 등장하는 인물, 단체 및 사건은 창작 또는 각색된 것으로, 실제와 다를 수 있습니다.</p>
+      <p>등장인물의 모든 대사와 행동은 게임 내 연출을 위한 허구이며, 실제 인물의 견해나 행동을 반영하지 않습니다.</p>
+    </div>
+    <div class="notice-actions">
+      <button type="button" id="notice-back">타이틀로 돌아가기</button>
+      <button type="button" id="notice-confirm" class="title-start">확인하고 시작 <span aria-hidden="true">▶</span></button>
+    </div>
+  </section>
+</div>
+<div class="launch-screen guide-screen" id="guide-screen" role="dialog" aria-modal="true" aria-labelledby="guide-title" hidden>
+  <section class="guide-book">
+    <div class="guide-illustration" role="img" aria-label="장미와 고성이 있는 타이틀 그림 속 교복 소녀"></div>
+    <div class="guide-sheet">
+      <div class="guide-heading">
+        <div><h2 id="guide-title">게임 설명</h2><p>충여 프린세스 메이커 · 학교생활 안내서</p></div>
+        <button type="button" id="guide-close" class="guide-close" aria-label="게임 설명 닫기" title="닫기 (Esc)">×</button>
+      </div>
+      <nav class="guide-tabs" aria-label="설명 목차">
+        <button type="button" id="guide-tab-0" data-guide-page="0" aria-controls="guide-page-0" aria-pressed="true">게임 진행</button>
+        <button type="button" id="guide-tab-1" data-guide-page="1" aria-controls="guide-page-1" aria-pressed="false">이동·친구</button>
+        <button type="button" id="guide-tab-2" data-guide-page="2" aria-controls="guide-page-2" aria-pressed="false">능력치·일정</button>
+        <button type="button" id="guide-tab-3" data-guide-page="3" aria-controls="guide-page-3" aria-pressed="false">이벤트·저장</button>
+      </nav>
+      <div id="guide-scroll" class="guide-scroll">
+        <section class="guide-page" id="guide-page-0" aria-labelledby="guide-tab-0">
+          <h3>나만의 학교생활을 만들어 보세요!</h3>
+          <p>3월 입학식부터 12월까지, 신입생이 되어 학교를 탐방하고 친구를 사귀며 능력치를 키우는 육성 게임이에요. 무엇을 선택하느냐에 따라 마지막 이야기가 달라져요.</p>
+          <div class="guide-flow" aria-label="한 달 진행 순서">
+            <div><b>자유 탐방</b><small>학교와 친구 만나기</small></div><span aria-hidden="true">→</span>
+            <div><b>일정 계획</b><small>4주 활동 고르기</small></div><span aria-hidden="true">→</span>
+            <div><b>활동 결과</b><small>능력치 확인하기</small></div><span aria-hidden="true">→</span>
+            <div><b>다음 달</b><small>새로운 학교생활</small></div>
+          </div>
+          <div class="guide-tip"><b>처음이라면?</b><p>입학식에서 이름과 자기소개를 입력한 뒤 캐릭터를 꾸미고 학교를 둘러보세요. 자유 탐방 중에도 상단의 <strong>캐릭터 꾸미기</strong>에서 자유롭게 옷을 갈아입을 수 있어요. 준비가 되면 상단의 <strong>일정 계획</strong>을 눌러 보세요.</p></div>
+        </section>
+        <section class="guide-page" id="guide-page-1" aria-labelledby="guide-tab-1" hidden>
+          <h3>학교 탐방과 친구 사귀기</h3>
+          <div class="guide-rule-list">
+            <div class="guide-rule-row"><div class="guide-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div><div><b>이동하기</b><p>W/A/S/D 또는 방향키로 이동해요. 모바일에서는 화면의 방향 버튼을 누르세요.</p></div></div>
+            <div class="guide-rule-row"><div class="guide-control-tag">클릭 · 터치</div><div><b>목적지로 이동</b><p>학교 지도, 교실, 시설 또는 학생 목록을 눌러 찾아갈 수 있어요.</p></div></div>
+            <div class="guide-rule-row"><div class="guide-keys"><kbd>E</kbd></div><div><b>대화하기</b><p>학생 옆에서 E키를 누르거나 학생을 클릭하세요. 학생 한 명당 최대 3번 대화할 수 있고, 세 번 대화를 마치면 동료로 영입할 수 있어요.</p></div></div>
+          </div>
+          <div class="guide-tip"><b>친구를 확인하려면?</b><p>상단의 <strong>동료 / 따까리</strong>를 누르면 학생들과의 관계를 확인할 수 있어요. 학교짱 엔딩의 영입 조건에는 동료와 따까리가 모두 포함돼요. 다른 학생에게 해를 주는 행동은 전과가 올라가니 선택에 주의하세요.</p></div>
+        </section>
+        <section class="guide-page" id="guide-page-2" aria-labelledby="guide-tab-2" hidden>
+          <h3>능력치를 키우고 한 달 계획하기</h3>
+          <p>상단의 <strong>일정 계획</strong>에서 1주차부터 4주차까지 활동을 선택하고, 예상 능력치 변화를 확인하세요. 일정을 실행하면 한 달이 지나가요.</p>
+          <div class="guide-stat-grid">
+            <div><b>지능</b><span>공부·시험 준비</span></div>
+            <div><b>체력</b><span>운동·휴식으로 회복</span></div>
+            <div><b>근력</b><span>운동·대결에 도움</span></div>
+            <div><b>기품</b><span>교양·봉사 활동</span></div>
+            <div><b>명성</b><span>친구·봉사·영입</span></div>
+            <div class="guide-stat-danger"><b>전과</b><span>문제 행동의 기록</span></div>
+          </div>
+          <div class="guide-tip"><b>균형 있게 성장하기</b><p>공부만 하기보다 운동과 휴식도 챙겨 보세요. 전과가 너무 쌓이면 학교생활이 일찍 끝날 수 있어요.</p></div>
+          <div class="guide-tip"><b>자판기에서 음료 사기</b><p>연결 통로의 자판기에게 말을 걸면 450원으로 성장 능력치를 최대 5 높이는 음료를 살 수 있어요. 매달 총 1개만 구매할 수 있어요. 자판기를 털면 월 1회 2,500원을 얻지만 전과가 무작위로 1~10 올라가며, 누적 전과 14 이상이면 즉시 깜빵 엔딩이 발생해요.</p></div>
+        </section>
+        <section class="guide-page" id="guide-page-3" aria-labelledby="guide-tab-3" hidden>
+          <h3>학교 행사와 엔딩</h3>
+          <div class="guide-months">
+            <div><b>4월</b><span>중간고사</span></div>
+            <div><b>7월</b><span>체육대회</span></div>
+            <div><b>9월</b><span>현장체험학습</span></div>
+            <div><b>11월</b><span>기말고사</span></div>
+          </div>
+          <p>행사에 들어가면 목표·조작·승패 보상 안내가 나타나요. 체육대회는 누적 점수로 명성이 올라가고, 현장체험학습은 동료와 따까리 인원수로 승패가 결정되어 근력과 명성을 얻을 수 있어요. 이의제기를 포기하면 해당 시험 점수가 확정돼요.</p>
+          <div class="guide-rule-list guide-save-list">
+            <div class="guide-rule-row"><div class="guide-control-tag">자동 저장</div><p>진행 상황은 현재 브라우저에 자동 저장돼요. 같은 실행 환경에서 다시 열면 이어서 플레이할 수 있어요.</p></div>
+            <div class="guide-rule-row"><div class="guide-control-tag">위치 초기화</div><p>학교 탐방 위치를 처음으로 되돌려요. 이름과 능력치 등 진행 상황은 유지돼요.</p></div>
+            <div class="guide-rule-row"><div class="guide-control-tag">초기화</div><p>전체 진행 상황을 지우고 다시 시작해요. 실수로 누르지 않도록 주의하세요.</p></div>
+          </div>
+        </section>
+      </div>
+      <div class="guide-footer">
+        <button type="button" id="guide-prev" disabled>◀ 이전</button>
+        <span id="guide-page-count" aria-live="polite">1 / 4</span>
+        <button type="button" id="guide-next">다음 ▶</button>
+      </div>
+    </div>
+  </section>
+</div>
+<div id="scene-curtain" class="scene-curtain" aria-hidden="true" hidden></div>
+<main class="game-shell" inert>
+<header class="royal-header"><div class="identity"><div class="crest" aria-hidden="true">♛</div><div><small>CHUNGYEO PRINCESS MAKER</small><h1>충여 프린세스 메이커</h1></div></div><div class="chapter" id="chapter"><span>STAGE 01</span> 3월 · 입학식 <span class="dot"></span> 자유 탐방</div><div class="header-actions"><button type="button" id="guide-open" class="guide-map-button" aria-label="게임 설명 열기" aria-haspopup="dialog"><span aria-hidden="true">?</span> 게임 설명</button><button type="button" id="wardrobe-open" class="header-secondary" aria-haspopup="dialog"><span aria-hidden="true">✧</span> 캐릭터 꾸미기</button><button id="calendar-open" class="primary"><span aria-hidden="true">✦</span> 일정 계획</button><button id="scores-open" class="header-secondary" hidden>성적표</button><button id="reset" title="탐방 위치를 초기화">위치 초기화</button><button id="game-reset" class="header-secondary" title="게임 전체 초기화">초기화</button><button id="dropout-open" class="header-danger">자퇴</button></div></header>
+<section class="status-strip" aria-label="플레이어 능력치"><div class="player-profile"><small>1학년 12반</small><strong id="player-name">신입생</strong></div><div class="stat-grid" id="stat-grid"></div><div class="wallet"><small>소지금</small><strong id="money">1,000원</strong></div><button class="ally-count" id="ally-button"><small>동료 / 따까리</small><strong id="ally-count">0 / 0</strong></button></section>
+<div class="game-layout"><section class="world"><div class="view" id="view"><canvas id="game" aria-label="학교 탐방 게임 화면" tabindex="0"></canvas><div class="location"><span class="location-dot"></span><div><small>현재 위치</small><strong id="location">12반</strong></div></div><div class="hint" id="hint">학생을 클릭하거나 가까이서 E키로 대화하세요.</div><div class="touch" aria-label="이동 조작"><button data-dir="up" aria-label="위">▲</button><button data-dir="left" aria-label="왼쪽">◀</button><button data-dir="down" aria-label="아래">▼</button><button data-dir="right" aria-label="오른쪽">▶</button></div><div id="toast" role="status"></div>
+<div class="dialogue-layer" id="dialogue" hidden><section class="dialogue-box" role="dialog" aria-modal="true" aria-label="학생과 대화"><div id="npc-portrait" class="portrait p1" role="img" aria-label="학생 일러스트"></div><div class="dialogue-content"><div class="dialogue-header"><div><h2 id="npc-name">학생 1</h2><span id="npc-relation" class="relation"></span></div><button id="dialogue-close" class="close" aria-label="대화 닫기">×</button></div><div class="speech" id="npc-message" aria-live="polite"></div><div class="effect" id="npc-effect"></div><div class="dialogue-actions"><button data-npc-action="talk" class="primary">대화하기</button><button data-npc-action="recruit">동료가 되라!</button><button data-npc-action="extort" class="warning-action">삥 뜯기</button><button id="dialogue-exit">떠나기</button></div><div class="talk-progress" id="talk-progress"></div></div></section></div>
+</div>
+<div class="controls"><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>또는 방향키로 이동</span></div><div class="tap-control"><kbd>E</kbd><span>학생과 대화</span></div><button id="debug" aria-pressed="false"><span class="debug-square"></span> 충돌 영역</button></div>
+</section><aside><div class="aside-top"><div><h2><span aria-hidden="true">❀ </span>학교 지도</h2><p>목적지를 눌러 이동할 수 있어요.</p></div><div class="progress" id="progress">0 / 19</div></div><div class="mini-wrap"><canvas id="minimap" aria-label="학교 전체 지도"></canvas><div class="mini-key"><span><i class="you"></i>현재 위치</span><span><i class="visited"></i>방문한 공간</span></div></div>
+<div class="destinations"><h3>학생 NPC <span class="npc-total" id="npc-total">47명</span></h3><div class="npc-list" id="npc-list"></div><button class="teacher-link" id="teacher-link">✦ 12반 담임선생님</button><button class="teacher-link math-link" id="math-link">◆ 9반 수학 선생님</button><button class="vendor-link" id="vendor-link" type="button">▣ 자판기 · 연결 통로</button><h3>교실</h3><div class="rooms" id="rooms"></div><h3>주요 시설</h3><div class="facilities" id="facilities"></div></div><div class="aside-foot"><span>✦</span><p>문을 통과해 모든 공간을 탐방해 보세요.</p></div></aside></div>
+</main>
+<div class="modal-backdrop wardrobe-backdrop" id="wardrobe-modal" hidden>
+  <section class="wardrobe-panel" role="dialog" aria-modal="true" aria-labelledby="wardrobe-title">
+    <div class="wardrobe-head"><div><h2 id="wardrobe-title">캐릭터 꾸미기</h2><p id="wardrobe-note">나만의 교복 스타일을 골라 보세요.</p></div><button type="button" class="close" id="wardrobe-close" aria-label="꾸미기 닫기">×</button></div>
+    <div class="wardrobe-body">
+      <div class="wardrobe-preview-card">
+        <div class="wardrobe-stage"><canvas id="wardrobe-preview" width="128" height="168" role="img" aria-label="선택한 복장의 도트 캐릭터"></canvas></div>
+        <strong id="wardrobe-current" aria-live="polite"></strong>
+        <div class="wardrobe-angles" aria-label="캐릭터 방향">
+          <button type="button" id="wardrobe-front" aria-pressed="true">앞</button><button type="button" id="wardrobe-side" aria-pressed="false">옆</button><button type="button" id="wardrobe-back" aria-pressed="false">뒤</button>
+        </div>
+      </div>
+      <div class="wardrobe-controls">
+        <fieldset><legend>상의</legend><div class="wardrobe-options wardrobe-tops">
+          <button type="button" id="outfit-top-uniform" aria-pressed="true"><i style="--swatch:#8d818a;--trim:#7a3748"></i><span>정석 교복</span></button>
+          <button type="button" id="outfit-top-hoodie" aria-pressed="false"><i style="--swatch:#344365;--trim:#66799a"></i><span>후드티</span></button>
+          <button type="button" id="outfit-top-gym" aria-pressed="false"><i style="--swatch:#455777;--trim:#91a8c2"></i><span>체육복 세트</span></button>
+        </div></fieldset>
+        <fieldset id="wardrobe-bottoms"><legend>하의</legend><div class="wardrobe-options">
+          <button type="button" id="outfit-bottom-skirt" aria-pressed="true"><i style="--swatch:#66636f;--trim:#42424e"></i><span>교복 치마</span></button>
+          <button type="button" id="outfit-bottom-skirt-training" aria-pressed="false"><i style="--swatch:#85848f;--trim:#56545f"></i><span>치마 + 회색 트레이닝팬츠</span></button>
+          <button type="button" id="outfit-bottom-training" aria-pressed="false"><i style="--swatch:#85848f;--trim:#aaa8b0"></i><span>회색 트레이닝팬츠</span></button>
+          <button type="button" id="outfit-bottom-uniform-pants" aria-pressed="false"><i style="--swatch:#20283b;--trim:#3b455b"></i><span>남색 교복 바지</span></button>
+        </div></fieldset>
+        <p id="wardrobe-gym-note" class="wardrobe-gym-note" hidden>체육복은 상의와 하의가 한 세트예요.</p>
+      </div>
+    </div>
+    <div class="wardrobe-footer"><p>무료로 변경 가능 · 능력치 변화 없음</p><div><button type="button" id="wardrobe-cancel">취소</button><button type="button" id="wardrobe-apply">이 복장 입기</button></div></div>
+  </section>
+</div>
+<div class="modal-backdrop vendor-backdrop" id="vendor-modal" hidden>
+  <section class="vendor-panel" role="dialog" aria-modal="true" aria-labelledby="vendor-title">
+    <div class="vendor-header">
+      <div><small>본동과 후동 사이 · 연결 통로</small><h2 id="vendor-title">자판기</h2></div>
+      <button type="button" class="close vendor-close" id="vendor-close" aria-label="자판기 닫기">×</button>
+    </div>
+    <div id="vendor-talk" class="vendor-talk">
+      <div class="vendor-portrait" role="img" aria-label="검은 정장을 입고 머리가 자판기인 인외 NPC"></div>
+      <div class="vendor-conversation">
+        <div class="vendor-speaker">자판기</div>
+        <div class="vendor-speech" id="vendor-speech">… 삑. 오늘도 좋은 하루 되십시오. 음료가 필요하십니까?</div>
+        <button type="button" id="vendor-use" class="vendor-action">자판기 이용하기</button>
+        <p id="vendor-rob-outcome" class="vendor-rob-outcome" aria-live="polite" hidden></p>
+        <button type="button" id="vendor-rob" class="vendor-rob-action">자판기 털기</button>
+        <p id="vendor-rob-hint" class="vendor-rob-hint">월 1회 · 2,500원 획득 · 전과 +1~10</p>
+        <button type="button" id="vendor-leave" class="vendor-subtle">떠나기</button>
+      </div>
+    </div>
+    <section id="vendor-rob-confirm" class="vendor-rob-confirm" aria-label="자판기 털기 확인" hidden>
+      <h3>자판기를 털겠습니까?</h3>
+      <div class="robbery-summary">
+        <div><small>소지금 획득</small><strong id="robbery-gain">+2,500원</strong></div>
+        <div><small>전과 (무작위 +1~10)</small><strong id="robbery-current-crime">0 → 1~10</strong></div>
+      </div>
+      <p id="robbery-warning" class="robbery-warning">전과가 14 이상이면 즉시 깜빵 엔딩이 발생해요.</p>
+      <p class="robbery-limit">한 달에 한 번만 시도할 수 있어요.</p>
+      <div class="robbery-actions"><button type="button" id="robbery-cancel" class="vendor-subtle">그만두기</button><button type="button" id="robbery-execute" class="vendor-rob-action">자판기 털기</button></div>
+    </section>
+    <div id="vendor-shop" hidden>
+      <div class="shop-summary">
+        <div><small>소지금</small><strong id="shop-balance">1,000원</strong></div>
+        <div><small>이번 달 구매 가능</small><strong id="shop-remaining">1 / 1개</strong></div>
+      </div>
+      <p class="shop-explanation" id="shop-status">음료는 매달 총 1개 구매할 수 있으며 구매 즉시 능력치가 올라갑니다.</p>
+      <div id="shop-items" class="shop-items"></div>
+      <p id="shop-message" class="shop-message" role="status" aria-live="polite"></p>
+      <div class="shop-footer"><button type="button" id="vendor-back" class="vendor-subtle">대화로 돌아가기</button><button type="button" id="shop-leave" class="vendor-action">탐방으로 돌아가기</button></div>
+    </div>
+  </section>
+</div>
+<div class="modal-backdrop" id="calendar-modal" hidden><section class="calendar-panel" role="dialog" aria-modal="true" aria-labelledby="calendar-title"><header class="modal-head"><div><small id="calendar-stage">STAGE 01</small><h2 id="calendar-title">3월 일정 계획</h2></div><button class="close" id="calendar-close" aria-label="일정표 닫기">×</button></header><div id="calendar-body"></div></section></div>
+<div class="modal-backdrop" id="ally-modal" hidden><section class="roster-panel" role="dialog" aria-modal="true" aria-labelledby="roster-title"><header class="modal-head"><div><h2 id="roster-title">동료 · 따까리 목록</h2><small>세 번 대화하면 영입할 수 있어.</small></div><button class="close" id="ally-close" aria-label="동료 목록 닫기">×</button></header><div id="ally-roster"></div><button id="new-game" class="subtle-danger">게임 처음부터 시작하기</button></section></div>
+<div class="modal-backdrop intro-backdrop" id="intro-modal" hidden>
+<section class="intro-panel" role="dialog" aria-modal="true" aria-labelledby="intro-title">
+<div class="intro-top"><div><small id="intro-stage">STAGE 01 · 3월</small><h2 id="intro-title">입학식 · 1학년 12반</h2></div><span id="intro-progress">1 / 4</span></div>
+<div class="intro-main"><div class="teacher-art" role="img" aria-label="분홍 드레스와 왕관을 쓴 담임 선생님 컨셉아트"></div><div class="intro-content"><div id="intro-speaker" class="intro-speaker"></div><div class="intro-speech" id="intro-speech" aria-live="polite"></div><form id="intro-form"><div id="intro-fields"></div><button class="primary intro-next" type="submit" id="intro-next">다음</button></form></div></div>
+</section></div>
+<div class="modal-backdrop" id="reset-modal" hidden><section class="reset-panel" role="dialog" aria-modal="true" aria-labelledby="reset-title"><h2 id="reset-title">게임 초기화</h2><p>이름, 복장, 능력치, 일정, 소지금, NPC 관계가 모두 초기화되고 입학식부터 다시 시작해.</p><div class="reset-actions"><button id="cancel-reset">취소</button><button id="confirm-reset" class="warning-action">모두 초기화</button></div></section></div>
+<div id="ending-reveal-modal" class="ending-reveal-layer" hidden>
+<section class="ending-reveal-card" role="dialog" aria-modal="true" aria-labelledby="ending-reveal-title">
+<div class="ending-reveal-ornament" aria-hidden="true"><span>✧</span><span>♛</span><span>✧</span></div>
+<div class="ending-reveal-rule" aria-hidden="true"></div>
+<h2 id="ending-reveal-title">당신의 엔딩은<span class="ending-reveal-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></h2>
+<div class="ending-reveal-rule" aria-hidden="true"></div>
+<button id="ending-reveal-skip" type="button">결과 바로 보기</button>
+</section>
+</div>
+<div class="dropout-layer" id="dropout-modal" hidden><section class="dropout-panel" role="dialog" aria-modal="true" aria-label="자퇴 이벤트"><div id="dropout-scene"><img id="dropout-image" src="assets/dropout-1.webp" alt="역시 자퇴를 해야겠어!"><button id="dropout-next" class="dropout-next">다음</button></div><div id="dropout-result" hidden><small>ENDING</small><h2>자퇴 엔딩</h2><p id="dropout-name"></p><p>게임 종료</p><button id="dropout-restart" class="primary">다시 시작하기</button></div></section></div>
+<link rel="preload" href="assets/dropout-2.webp" as="image">
+<div class="modal-backdrop" id="exam-modal" hidden><section id="exam-panel" class="exam-panel" role="dialog" aria-modal="true" aria-labelledby="exam-title"><header class="exam-head"><div><small>1학년 12반 · 중간고사</small><h2 id="exam-title">4월 중간고사</h2></div><div id="exam-progress" class="exam-progress"></div></header><div class="exam-info" id="exam-info"></div><div class="exam-columns"><span>문항 번호</span><span>OMR 답안지</span></div><div id="exam-questions"></div><footer class="exam-footer"><span id="exam-count"></span><button class="primary" id="exam-submit">제출</button></footer></section></div>
+<div class="modal-backdrop" id="scores-modal" hidden><section class="score-panel" role="dialog" aria-modal="true" aria-labelledby="scores-title"><header class="score-head"><div><small id="scores-name"></small><h2 id="scores-title">4월 중간고사 성적표</h2></div><button id="scores-close" class="close" aria-label="성적표 닫기">×</button></header><table class="scores-table"><thead><tr><th>과목</th><th>점수</th><th>등급</th></tr></thead><tbody id="scores-body"></tbody></table><div class="score-average"><span>평균 점수</span><strong id="scores-average"></strong></div><p class="scores-note" id="scores-note"></p><button class="appeal-button" id="scores-appeal">수학 이의제기</button><button class="score-return" id="scores-return">학교 탐방으로 돌아가기</button></section></div>
+<div class="modal-backdrop" id="math-modal" hidden><section class="math-panel" role="dialog" aria-modal="true" aria-label="수학 선생님과 대화"><div class="math-art" role="img" aria-label="수학 선생님 컨셉아트"></div><div class="math-chat-content"><small>9반</small><h2>수학 선생님</h2><p id="math-chat"></p><button class="primary" id="math-fight">이의제기 전투 시작</button><button class="score-return" id="math-close">떠나기</button></div></section></div>
+<div class="modal-backdrop battle-backdrop" id="battle-modal" hidden><section class="battle-panel" role="dialog" aria-modal="true" aria-labelledby="battle-title"><header class="battle-head"><div><small id="battle-turn">TURN 01</small><h2 id="battle-title">수학 이의제기 · 논리 전투</h2></div><button class="close" id="battle-exit" aria-label="전투 창 닫기">×</button></header><div class="battle-arena"><div class="battle-student"><div class="battle-icon">✎</div><strong id="battle-player"></strong><span>HP <b id="battle-hp"></b></span><div class="battle-meter"><i id="battle-hp-bar"></i></div><small id="battle-focus"></small></div><div class="versus">VS</div><div class="battle-teacher"><div class="math-art" role="img" aria-label="수학 선생님 일러스트"></div><strong>수학 선생님</strong><span>안돼 안바꿔줘 바꿀생각없어 빨리돌아가 <b id="battle-enemy"></b></span><div class="battle-meter enemy-meter"><i id="battle-enemy-bar"></i></div></div></div><div class="battle-message" id="battle-message" aria-live="polite"></div><div class="battle-actions" id="battle-actions"></div><div id="battle-end" hidden><h3 id="battle-result"></h3><button class="primary" id="battle-return"></button></div></section></div>
+<div id="appeal-confirm-modal" class="modal-backdrop appeal-confirm-backdrop" hidden>
+  <section class="appeal-confirm-panel" role="alertdialog" aria-modal="true" aria-labelledby="appeal-confirm-title" aria-describedby="appeal-confirm-message">
+    <h2 id="appeal-confirm-title">이의제기 포기</h2>
+    <p id="appeal-confirm-message"></p>
+    <div class="appeal-confirm-actions"><button type="button" id="appeal-keep">계속 도전하기</button><button type="button" id="appeal-abandon">포기하고 성적 확정</button></div>
+  </section>
+</div>
+<div id="sports-modal" class="modal-backdrop sports-backdrop" hidden>
+  <section class="sports-panel" role="dialog" aria-modal="true" aria-labelledby="sports-title">
+    <div class="sports-head">
+      <div><small>7월 · 체육대회</small><h2 id="sports-title">배구</h2></div>
+      <div class="sports-scoreboard"><span id="sports-progress">종목 1 / 4</span><strong id="sports-score">우리 반 0점</strong></div>
+    </div>
+    <div id="sports-dialogue" class="sports-dialogue">
+      <div class="sports-portrait-frame"><div class="sports-portrait" role="img" aria-label="검은 체육복을 입고 엄지를 들어 올린 체육 선생님"></div></div>
+      <div class="sports-chat">
+        <div class="sports-speaker">체육 선생님</div>
+        <p id="sports-speech" class="sports-speech" aria-live="polite"></p>
+        <div id="sports-result" class="sports-result" hidden></div>
+      </div>
+    </div>
+    <section id="sports-overview" class="event-guide" aria-label="체육대회 전체 안내" hidden>
+      <h3>종목별 목표와 보상</h3>
+      <div class="event-guide-scroll"><table class="event-guide-table"><thead><tr><th>종목</th><th>승리 기준</th><th>승리</th><th>실패</th></tr></thead><tbody>
+        <tr><th>배구</th><td>먼저 5점 (시간 종료 시 우세하면 승리)</td><td>30점</td><td>10점</td></tr>
+        <tr><th>줄다리기</th><td>힘 100 도달 또는 12초 후 35 이상</td><td>30점</td><td>10점</td></tr>
+        <tr><th>단체 줄넘기</th><td>12번 중 9번 이상 성공</td><td>30점</td><td>10점</td></tr>
+        <tr><th>케이크 타자</th><td>25초 안에 단어 12개 이상</td><td>50점</td><td>0점</td></tr>
+      </tbody></table></div>
+      <div class="event-effect-note"><strong>능력치 변화</strong><p>네 종목 종료 후 누적 반 점수 10점당 명성 +1 (소수점 내림, 최대 명성 100). 전 종목 승리 시 최대 +14, 모두 실패 시 +3. 체력·근력·전과·소지금은 경기 결과로 변하지 않아요. 케이크 대결 승리는 학교짱 엔딩 조건 중 하나예요.</p></div>
+    </section>
+    <div id="sports-arena" class="sports-arena" hidden>
+      <canvas id="sports-canvas" width="640" height="320" aria-label="체육대회 경기 화면"></canvas>
+      <div id="sports-controls" aria-label="경기 조작"></div>
+    </div>
+    <div id="sports-rules" class="sports-rules"><strong>경기 방법</strong><div><p id="sports-info"></p><p id="sports-reward" class="sports-reward"></p></div></div>
+    <div class="sports-footer"><p id="sports-status" aria-live="polite"></p><button class="primary" type="button" id="sports-next">경기 시작</button></div>
+  </section>
+</div><script src="world.js"></script><script src="exam.js"></script><script src="npc-dialogue.js"></script><script src="player-style.js"></script><script src="life.js"></script><script src="game.js"></script><script src="exam-ui.js"></script><script src="sports.js"></script><div id="extra-modal" class="modal-backdrop" hidden><section class="extra-panel" role="dialog" aria-modal="true" aria-labelledby="extra-title"><h2 id="extra-title"></h2><p id="extra-text" aria-live="polite"></p>
+<section id="trip-guide" class="event-guide trip-guide" aria-label="현장체험학습 안내" hidden>
+  <h3>우리 편 인원으로 타교 학생과 대결하기</h3>
+  <p>우리 편은 영입한 동료와 따까리를 합한 인원이에요. 상대 인원 이상이면 승리합니다. 근력이나 체력 수치가 아니라 인원수로 판정해요.</p>
+  <div class="trip-summary-grid"><div><span>동료 + 따까리</span><strong id="trip-guide-team">0명</strong></div><div><span>해결한 학교</span><strong id="trip-guide-progress">0 / 3</strong></div></div>
+  <table class="event-guide-table"><thead><tr><th>학교</th><th>필요 인원</th><th>승리 보상</th></tr></thead><tbody><tr><th>A고</th><td>5명 이상</td><td>근력 +8 · 명성 +12</td></tr><tr><th>B고</th><td>12명 이상</td><td>근력 +8 · 명성 +12</td></tr><tr><th>C고</th><td>22명 이상</td><td>근력 +8 · 명성 +12</td></tr></tbody></table>
+  <div class="event-effect-note"><strong>조작 및 능력치 변화</strong><p>방향키 또는 WASD로 이동 후 상대 가까이서 E를 누르거나, 지도 또는 학교 버튼을 클릭하세요. 승리 보상은 학교마다 한 번만 지급되며 최대 근력 +24, 명성 +36 (각 능력치 최대 100). 패배해도 능력치·돈·전과가 변하지 않아요.</p><p>세 학교를 모두 이기고 12월 학생회장 대결에서 승리하면 전국제패 엔딩으로 이어져요. 학교로 돌아가면 더 이상 현장체험학습 대결에 참여할 수 없어요.</p></div>
+</section>
+<div id="trip-progress" class="trip-summary-grid" hidden><div><span>우리 편 인원</span><strong id="trip-team-count">0명</strong></div><div><span>승리 학교</span><strong id="trip-win-count">0 / 3</strong></div></div>
+<p id="trip-active-help" class="trip-active-help" hidden>방향키 / WASD 이동 · 가까이서 E · 학교 버튼 클릭으로 대결<br>승리 보상: 근력 +8 · 명성 +12 (최대 100) · 패배 시 변화 없음</p>
+<div id="principal-stage" class="principal-stage" role="img" aria-label="미소 짓는 교장 선생님" hidden>
+  <img class="principal-calm" src="assets/principal-calm.webp" alt="" aria-hidden="true" width="583" height="526" draggable="false">
+  <img class="principal-angry" src="assets/principal-angry.webp" alt="" aria-hidden="true" width="1280" height="720" draggable="false">
+</div>
+<canvas id="extra-canvas" width="640" height="320" hidden></canvas><div id="extra-buttons"></div></section></div><script src="extra.js"></script><script src="life-ui.js"></script></body></html>
