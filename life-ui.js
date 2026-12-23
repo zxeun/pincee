@@ -10,10 +10,15 @@ let dropoutTimer=0,endingRevealTimer=0,endingRevealDone=null;
 let introStep=0,introName='',introText='',teacherChat=false;
 let activeNpc=null,plan=[...L.DEFAULT_PLAN],panel=null,reportMode=false;
 let sceneTransitioning=false;
-let guideOrigin=null,guidePage=0;
+let guideOrigin=null,guidePage=0,tripPrepTimer=0,tripPrepDeadlineTimer=0,advanceKind='normal';
 const COL=['#8f77b9','#c15786','#bf8551','#aa6cac','#b7954f','#b44b63'];
 const WEEK=['#f7dce7','#ebdff4','#faedce','#ead9ed'];
-function save(showEnding=true){if(state.stats[5]>=L.JAIL_THRESHOLD&&!state.ending){state.ending="jail";if(showEnding)setTimeout(()=>extra.show(),0)}try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}}
+function save(showEnding=true){
+ const current=state;const ended=L.enforceImmediateEnding(state);
+ if(state.ending)L.recordEnding(state,state.ending);
+ try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}
+ if(ended&&showEnding)setTimeout(()=>{if(state===current&&state.ending)showCurrentEnding();},0);
+}
 function formatWon(v){return v.toLocaleString('ko-KR')+'원'}
 function sign(v){return v>0?'+'+v:String(v)}
 function deltas(d){return Array.isArray(d)?d.map((v,i)=>v?L.STAT_NAMES[i]+' '+sign(v):'').filter(Boolean):[]}
@@ -23,11 +28,18 @@ function renderHud(){
  $('player-name').textContent=state.playerName||'신입생';
  $('player-name').title=state.introduction||'1학년 12반 신입생';
  $('npc-total').textContent=N.length+'명';
- $('chapter').innerHTML='<span>STAGE '+String(state.stage).padStart(2,'0')+'</span> '+L.monthFor(state.stage)+'월'+(state.stage===1?' · 입학식':'')+' <span class="dot"></span> '+(state.ending?'엔딩 달성':state.midterm?.status==='exam'?'중간고사':state.finished?'육성 완료':!state.introComplete?'입학식 진행 중':'자유 탐방');
+ $('chapter').innerHTML='<span>STAGE '+String(state.stage).padStart(2,'0')+'</span> '+L.monthFor(state.stage)+'월'+(state.stage===1?' · 입학식':'')+' <span class="dot"></span> '+(state.ending?'엔딩 달성':state.midterm?.status==='exam'?(state.midterm.target===2?'기말고사':'중간고사'):state.finished?'육성 완료':!state.introComplete?'입학식 진행 중':'자유 탐방');
  $('stat-grid').innerHTML=L.STAT_NAMES.map((name,i)=>'<div class="stat-cell" style="--c:'+COL[i]+'"><div class="stat-line"><span class="stat-label"><span class="stat-icon">'+L.STAT_ICONS[i]+'</span>'+name+'</span><strong class="stat-number" id="stat-'+i+'">'+state.stats[i]+'</strong></div><div class="stat-track"><span style="width:'+Math.min(i===5?state.stats[i]*7:state.stats[i],100)+'%"></span></div></div>').join('');
  $('money').textContent=formatWon(state.money);
+ $('stat-3').title='기품 40/70: 알바 성공 수당 +100/+200원 · 기품 60: 동료 영입 명성 +2 · 기품 80 최초 달성: 창혁쌤 특별 대화·전과 최대 -3';
+ $('stat-1').title='체력 0이 되는 순간 과로 엔딩 (활동 중에도 즉시 종료)';
  const counts=L.counts(state);$('ally-count').textContent=counts.allies+' / '+counts.henchmen;
- $('calendar-open').innerHTML='<span aria-hidden="true">✦</span> '+(state.finished?'육성 기록':'일정 계획');
+ for(const id of ['calendar-open','scores-open','wardrobe-open','guide-open','dropout-open','game-reset'])$(id).disabled=!!state.tripPrep?.active;
+ crown.disabled=!L.canChallengePresident(state);crown.title=state.finished?'근력·명성 각 80 이상 필요':'12월 마지막 일정 완료 후 도전할 수 있어요.';
+ const workReason=L.workAvailability(state);
+ $('outside-link').disabled=!!workReason;$('outside-link').title=workReason||'학교 밖 마라탕 가게에 가요.';
+ $('outside-status').textContent=(workReason||'지금 알바 가능 · 3개월마다 1회')+' · 누적 급여 '+formatWon(state.workEarned||0)+' / '+formatWon(L.WORK_KING_TARGET);
+ $('calendar-open').innerHTML='<span aria-hidden="true">✦</span> '+(state.finished?'엔딩 확인':state.stage===2&&state.aprilScheduleDone?'5월로 넘어가기':'일정 계획');
  const list=$('npc-list'),scroll=list.scrollTop;list.replaceChildren();
  for(const n of [...N.filter(n=>n.location==='12반'),...N.filter(n=>n.location!=='12반')]){const r=state.npcs[n.id],b=document.createElement('button');b.className=r.ally?(r.henchman?'is-henchman':'is-ally'):'';b.innerHTML='<span>'+n.name+(r.ally?' ✓':'')+'</span><small>'+n.location+' · '+(r.ally?relation(r):r.talks+'/3')+'</small>';b.title=n.name+'에게 이동';b.addEventListener('click',()=>GameMap.approachNpc(n.id));list.appendChild(b)}list.scrollTop=scroll;
 }
@@ -62,8 +74,11 @@ function revealEnding(id,showResult){
 $('ending-reveal-skip').addEventListener('click',()=>endingRevealDone?.());
 function openNpc(id){
  if(state.ending)return;
+ if(state.tripPrep?.active){if(Date.now()>=state.tripPrep.deadline){tickTripPrep();return;}if(!N.some(n=>n.id===id))return;}
+ if(id===L.SCHOOL_EXIT.id){openOutside();return;}
  if(id===L.VENDING_NPC.id){openVendor();return}
- if(id===L.MATH_TEACHER.id){examUI.openTeacher();return}
+ if(id===L.MATH_TEACHER.id){examUI.openTeacher(1);return}
+ if(id===L.SOCIAL_TEACHER.id){examUI.openTeacher(2);return}
  if(id===L.HOMEROOM_TEACHER.id){if(state.stage>=7&&!state.homeWon)extra.fight('homeroom');else openTeacherChat();return}
  const n=N.find(x=>x.id===id);if(!n)return;
  openPanel('dialogue');activeNpc=id;
@@ -79,7 +94,7 @@ function renderNpc(){
  const talk=$('dialogue').querySelector('[data-npc-action="talk"]'),recruit=$('dialogue').querySelector('[data-npc-action="recruit"]'),extort=$('dialogue').querySelector('[data-npc-action="extort"]');
  talk.disabled=r.ally||r.talks>=3;talk.textContent=talk.disabled?'대화 완료 (3/3)':'대화하기';
  recruit.disabled=r.ally||r.talks<3;recruit.textContent=r.ally?'이미 '+relation(r)+' ✓':L.recruitName(r)+(r.talks<3?' ('+r.talks+'/3)':'');recruit.classList.toggle('henchman-action',!r.ally&&r.extortedStage>0);
- extort.disabled=r.ally||r.extortedStage===state.stage;extort.textContent=r.ally?'영입 완료 · 불가':r.extortedStage===state.stage?'이번 달 완료':'삥 뜯기';
+ extort.disabled=!!state.tripPrep?.active||r.ally||r.extortedStage===state.stage;extort.textContent=r.ally?'영입 완료 · 불가':r.extortedStage===state.stage?'이번 달 완료':'삥 뜯기';
  $('talk-progress').textContent=r.ally?relation(r)+' 목록에 등록됨':r.talks===3?'대화 완료 · 이제 영입할 수 있어!':'학생마다 최대 세 번 대화하면 '+(r.extortedStage>0?'따까리':'동료')+'로 영입할 수 있어.';
  if(talk.disabled&&document.activeElement===talk)(r.ally?$('dialogue-exit'):recruit).focus({preventScroll:true});
 }
@@ -95,9 +110,10 @@ function renderVendorTalk(message='',result=''){
  $('vendor-title').textContent='자판기';
  $('vendor-speech').textContent=message||'… 삑. 오늘도 좋은 하루 되십시오. 음료가 필요하십니까?';
  $('vendor-rob-outcome').hidden=!result;$('vendor-rob-outcome').textContent=result;
- const reason=L.robberyAvailability(state);$('vendor-rob').disabled=!!reason;
- $('vendor-rob').textContent=state.lastRobberyStage===state.stage?'이번 달 털기 완료':'자판기 털기';
- $('vendor-rob-hint').textContent=reason||'월 1회 · '+formatWon(L.VENDING_ROB_REWARD)+' 획득 · 전과 +1~10';
+ const reason=L.robberyAvailability(state),remaining=L.robberyRemaining(state);$('vendor-rob').disabled=!!reason;
+ $('vendor-rob').textContent=remaining===0?'전체 털기 횟수 소진':state.lastRobberyStage===state.stage?'이번 달 털기 완료':'자판기 털기';
+ const countInfo='남은 기회 '+remaining+' / '+L.VENDING_ROB_LIMIT+'회';
+ $('vendor-rob-hint').textContent=countInfo+' · '+(reason||'월 1회 · '+formatWon(L.VENDING_ROB_REWARD)+' 획득 · 전과 +1~10')+(state.robberyCountEstimated?' · v29 이전 저장의 정확한 사용 횟수 기록이 없어 최대 가능한 횟수로 환산했어요. 새 플레이에서는 정확히 기록돼요.':'');
 }
 function openVendor(){
  if(!state.introComplete||state.ending||state.finished)return;
@@ -108,6 +124,7 @@ function openRobberyConfirmation(){
  if(panel!=='vendor-modal'||$('vendor-talk').hidden||L.robberyAvailability(state))return;
  $('vendor-talk').hidden=true;$('vendor-shop').hidden=true;$('vendor-rob-confirm').hidden=false;$('vendor-title').textContent='자판기 털기';
  $('robbery-gain').textContent='+'+formatWon(L.VENDING_ROB_REWARD);$('robbery-current-crime').textContent=state.stats[5]+' → '+(state.stats[5]+1)+'~'+(state.stats[5]+10);
+ $('robbery-limit').textContent='이번 플레이 남은 기회 '+L.robberyRemaining(state)+' / '+L.VENDING_ROB_LIMIT+'회 · 월 1회 제한 (실행 시 1회 차감)';
  $('robbery-warning').textContent='전과가 '+L.JAIL_THRESHOLD+' 이상이면 즉시 깜빵 엔딩이 발생해요. 획득한 돈과 전과는 되돌릴 수 없어요.';
  $('robbery-cancel').focus({preventScroll:true});
 }
@@ -118,7 +135,7 @@ $('robbery-execute').addEventListener('click',()=>{
  if(panel!=='vendor-modal'||$('vendor-rob-confirm').hidden)return;
  const result=L.robVending(state);
  if(!result.ok){renderVendorTalk(result.message);return;}
- save();renderHud();renderVendorTalk('삑──!! 비정상 거래가 감지되었습니다!',formatWon(result.money)+' 획득 · 전과 +'+result.crime+' (누적 '+state.stats[5]+')');
+ save();renderHud();renderVendorTalk('삑──!! 비정상 거래가 감지되었습니다!',formatWon(result.money)+' 획득 · 전과 +'+result.crime+' (누적 '+state.stats[5]+') · 남은 기회 '+result.remaining+'회');
  $('vendor-leave').focus({preventScroll:true});
 });
 function renderShop(message=''){
@@ -142,7 +159,7 @@ function renderShop(message=''){
   buy.addEventListener('click',()=>{
    if(panel!=='vendor-modal'||$('vendor-shop').hidden)return;
    const result=L.buyItem(state,item.id);
-   if(result.ok){save();renderHud()}
+   if(result.ok){save();renderHud();if(showGraceEvent(()=>{openPanel('vendor-modal');openVendorShop();renderShop(result.message);}))return;}
    renderShop(result.message);
    if(result.ok)$('shop-leave').focus({preventScroll:true});
   });
@@ -165,6 +182,7 @@ function renderCalendar(restoreFocus){
  $('calendar-stage').textContent='STAGE '+String(state.stage).padStart(2,'0')+' / '+L.MAX_STAGE;
  $('calendar-title').textContent=month+'월 일정 계획';
  const preview=L.preview(state,plan);
+ const caution=preview.terminal==='overwork'?'<p class="schedule-warning" role="alert">⚠ '+(preview.weeks.length||1)+'주차에 체력이 0이 되어 과로 엔딩이 발생해요. 이후 일정은 실행되지 않아요.</p>':preview.terminal==='jail'?'<p class="schedule-warning" role="alert">⚠ '+(preview.weeks.length||1)+'주차에 전과가 14에 도달해 깜빵 엔딩이 발생해요.</p>':preview.graceEvent?'<p class="schedule-grace">✦ 기품 80 최초 달성 예정 · 창혁쌤 특별 대화 (전과 최대 -3)</p>':'';
  let dayCells='';
  for(let i=1;i<=Math.ceil(days/7)*7;i++){
   if(i>days){dayCells+='<div class="cal-day empty"></div>';continue}
@@ -175,38 +193,137 @@ function renderCalendar(restoreFocus){
    const a=A.find(x=>x.id===id),start=w*7+1,end=w===3?days:(w+1)*7;
    return '<div><div class="week-choice"><label for="week-'+w+'">'+(w+1)+'주 차<small>'+start+'–'+end+'일</small></label><select id="week-'+w+'" data-week="'+w+'">'+A.map(o=>'<option value="'+o.id+'"'+(o.id===id?' selected':'')+'>'+o.icon+' '+o.name+'</option>').join('')+'</select></div><div class="week-desc">'+a.desc+' · '+deltas(a.effects).join(' / ')+'</div></div>';
  }).join('');
- $('calendar-body').innerHTML='<div class="calendar-layout"><div><div class="calendar-grid" aria-label="'+month+'월 달력">'+dayCells+'</div><div class="cal-legend">'+plan.map((id,i)=>'<span>'+(i+1)+'주 · '+A.find(a=>a.id===id).name+'</span>').join('')+'</div><div class="weeks">'+choices+'</div></div><section class="preview-panel"><h3>한 달 뒤 예상 스테이터스</h3><div>'+deltaRows(state.stats,preview.stats)+'</div><p>4주 활동을 완료하면 다음 달로 넘어가. 탐방 중 얻은 돈과 동료는 유지돼.</p><button class="primary" id="run-month">'+month+'월 스케줄 실행</button></section></div>';
+ $('calendar-body').innerHTML='<div class="calendar-layout"><div><div class="calendar-grid" aria-label="'+month+'월 달력">'+dayCells+'</div><div class="cal-legend">'+plan.map((id,i)=>'<span>'+(i+1)+'주 · '+A.find(a=>a.id===id).name+'</span>').join('')+'</div><div class="weeks">'+choices+'</div></div><section class="preview-panel"><h3>한 달 뒤 예상 스테이터스</h3><div>'+deltaRows(state.stats,preview.stats)+'</div>'+caution+'<p>4주 활동을 완료하면 다음 달로 넘어가. 탐방 중 얻은 돈과 동료는 유지돼.</p><button class="primary" id="run-month">'+month+'월 스케줄 실행</button></section></div>';
  $('calendar-body').querySelectorAll('[data-week]').forEach(sel=>sel.addEventListener('change',()=>{const w=Number(sel.dataset.week);plan[w]=sel.value;renderCalendar(w)}));
- $('run-month').addEventListener('click',runMonth);
+ $('run-month').addEventListener('click',requestMonth);
  if(restoreFocus!==undefined)$('week-'+restoreFocus)?.focus({preventScroll:true});
 }
+function tickTripPrep(){
+ const prep=state.tripPrep,banner=$('trip-prep-banner');
+ if(!prep?.active){clearInterval(tripPrepTimer);clearTimeout(tripPrepDeadlineTimer);tripPrepTimer=tripPrepDeadlineTimer=0;banner.hidden=true;return;}
+ const remaining=Math.max(0,prep.deadline-Date.now());
+ banner.hidden=false;$('trip-prep-seconds').textContent=Math.ceil(remaining/1000)+'초';$('trip-prep-count').textContent=L.teamCount(state)+'명 / 목표 22명';
+ if(remaining>0)return;
+ clearInterval(tripPrepTimer);clearTimeout(tripPrepDeadlineTimer);tripPrepTimer=tripPrepDeadlineTimer=0;banner.hidden=true;
+ const result=L.finishTripPrep(state);
+ if(!result.ok)return;
+ save(false);renderHud();
+ if(state.ending)showCurrentEnding();else if(!showGraceEvent(()=>extra.park()))extra.park();
+}
+function resumeTripPrep(){
+ clearInterval(tripPrepTimer);clearTimeout(tripPrepDeadlineTimer);tripPrepTimer=tripPrepDeadlineTimer=0;
+ if(!state.tripPrep?.active)return;
+ closePanel();tickTripPrep();if(state.tripPrep?.active){tripPrepTimer=setInterval(tickTripPrep,100);tripPrepDeadlineTimer=setTimeout(tickTripPrep,Math.max(0,state.tripPrep.deadline-Date.now()));}
+}
+window.addEventListener('focus',()=>{if(tripPrepTimer)tickTripPrep()});
+document.addEventListener('visibilitychange',()=>{if(tripPrepTimer)tickTripPrep()});
+function requestMonth(){
+ if(panel!=='calendar-modal'||reportMode||state.ending||state.finished||state.tripPrep?.active)return;
+ const count=L.teamCount(state);let warning='';
+ advanceKind='normal';$('advance-title').textContent='다음 달 확인';$('advance-prepare').textContent='학교에서 준비하기';$('advance-confirm').textContent='일정 계속 진행';
+ if(state.stage===2&&state.aprilScheduleDone){
+  advanceKind='april';warning=Midterm.appealAllowed(state)?'5월로 넘어가면 4월 중간고사 이의제기 기간이 끝나고 성적이 확정됩니다. 지금 마무리할까요?':'4월 중간고사 성적이 확정되었습니다. 5월로 넘어갈까요?';
+  $('advance-prepare').textContent='4월에 머무르기';$('advance-confirm').textContent='5월로 넘어가기';
+ }
+ if(state.stage===6&&L.canStartTripPrep(state)){
+  advanceKind='trip';$('advance-title').textContent='다음 달은 현장체험학습!';
+  warning='9월 현장체험학습 안내: 세 학교를 모두 이기려면 우리 편 22명 이상이 필요해요. 현재 '+count+'명입니다. 추가 영입 기회는 50초 동안 단 한 번! 시간이 끝나면 자동으로 출발하고, 현장에서는 학교마다 승패와 관계없이 1회만 대결할 수 있고 추가 영입이나 재도전은 불가능해요.';
+  $('advance-prepare').textContent='50초 추가 영입하기';$('advance-confirm').textContent='추가 영입 없이 출발';
+ }
+ if(state.stage===9&&Midterm.appealAllowed(state))warning='11월 이의제기 기간이 끝나면 기말고사 성적이 확정됩니다. 지금 준비하거나 12월로 넘어갈 수 있어요.';
+ if(state.stage===10)warning='12월 마지막 일정이에요. 이 일정을 마치면 자유 탐방이 종료됩니다. 학생회장 도전은 마지막 능력치로도 선택할 수 있지만, 동료 영입·담임 대결·자판기 이용 등을 마치려면 지금 탐방으로 돌아가세요. 정기고사 성적은 이미 확정되었습니다.';
+ if(!warning){runMonth();return;}
+ $('advance-message').textContent=warning;openPanel('advance-modal');$('advance-prepare').focus({preventScroll:true});
+}
+$('advance-prepare').onclick=()=>{
+ if(panel!=='advance-modal')return;
+ if(advanceKind==='trip'){if(!L.beginTripPrep(state,plan))return;save(false);renderHud();resumeTripPrep();return;}
+ closePanel();
+};
+$('advance-confirm').onclick=()=>{
+ if(panel!=='advance-modal')return;
+ if(advanceKind==='april'){if(!L.leaveApril(state))return;save(false);renderHud();plan=[...L.DEFAULT_PLAN];closePanel();return;}
+ if(advanceKind==='trip'&&!L.skipTripPrep(state))return;
+ openPanel('calendar-modal');runMonth();
+};
+function showFinalChoice(){
+ if(state.ending){showCurrentEnding();return;}
+ if(!state.finished)return;
+ const eligible=L.canChallengePresident(state);
+ openPanel('final-choice-modal');
+ const workReason=L.workAvailability(state);
+ $('final-choice-info').textContent=L.MAX_STAGE+'개월 육성 완료! 학생회장에 도전하거나 지금까지의 기록으로 일반 엔딩을 선택하세요.';
+ $('final-choice-work-info').textContent='누적 알바 급여 '+formatWon(state.workEarned||0)+' / '+formatWon(L.WORK_KING_TARGET)+(L.regularEnding(state)==='selfmade'?' · 자수성가 엔딩 조건 달성!':L.workKingReady(state)?' · 알바왕 엔딩 조건 달성!':'')+' · '+(workReason||'마지막 알바 가능');
+ $('final-choice-work').disabled=!!workReason;$('final-choice-work').title=workReason||'마라탕 알바하러 가기';
+ $('final-choice-crown-info').textContent='학생회장 도전 조건: 근력 80 이상 ('+state.stats[2]+') · 명성 80 이상 ('+state.stats[4]+')'+(eligible?' · 도전 가능':' · 아직 조건 미달');
+ $('final-choice-crown').disabled=!eligible;
+ (eligible?$('final-choice-crown'):$('final-choice-result')).focus({preventScroll:true});
+}
+$('final-choice-work').onclick=()=>{if(panel==='final-choice-modal'&&!state.ending)openOutside();};
+ $('final-choice-crown').onclick=()=>{if(panel==='final-choice-modal'&&L.canChallengePresident(state))extra.fight('president')};
+$('final-choice-result').onclick=()=>{if(panel==='final-choice-modal'&&!state.ending)extra.finish()};
+let graceContinuation=null;
+function showGraceEvent(after){
+ const event=state.graceEvent;
+ if(!event)return false;
+ graceContinuation=after;openPanel('grace-modal');
+ $('grace-month').textContent=event.month+'월 · 기품 80 달성';
+ $('grace-speaker').textContent=L.TEACHER_NAME;
+ $('grace-speech').textContent=(state.playerName||'학생')+'! 사랑과 정의의 이름으로, 훌륭하게 성장했군요! 이번만큼은 선생님의 특별 상담 선물을 드리겠습니다. 앞으로도 바르게 학교생활을 해 봅시다!';
+ $('grace-effect').textContent=event.removed?'전과 −'+event.removed+' (최대 3점 감소)':'전과 0 유지 · 특별 상담 완료';
+ $('grace-continue').focus({preventScroll:true});return true;
+}
+$('grace-continue').onclick=()=>{
+ if(panel!=='grace-modal'||!state.graceEvent)return;
+ const after=graceContinuation;graceContinuation=null;state.graceEvent=null;save(false);renderHud();closePanel();
+ if(after)after();else resumeProgress();
+};
+function showCurrentEnding(){if(showGraceEvent(showCurrentEnding))return;if(state.ending==='dropout')openDropout();else if(state.ending)extra.show();}
+function resumeProgress(){
+ plan=[...L.DEFAULT_PLAN];
+ if(state.ending){showCurrentEnding();return;}
+ if(showGraceEvent(resumeProgress))return;
+ if(state.tripPrep?.active){resumeTripPrep();return;}
+ if(state.workShift){openOutside();return;}
+ if(L.ensureFinalExam(state))save(false);
+ if(state.midterm?.status==='exam')examUI.openExam();
+ else if(sportsPending())sportsUI.open();
+ else if(tripPending())extra.park();
+ else if(state.finished)showFinalChoice();
+ else closePanel();
+}
 function runMonth(){
- if(reportMode||state.finished||state.midterm?.status==='exam')return;
+ if(panel!=='calendar-modal'||reportMode||state.ending||state.finished||state.midterm?.status==='exam')return;
  reportMode=true;
  const before=[...state.stats],res=L.completeMonth(state,plan);
  if(!res.ok){reportMode=false;return;}
- if(state.stage>=9&&!state.finalStarted){state.firstExam=state.midterm;state.midterm=Midterm.create(state);state.midterm.target=2;state.finalStarted=true;}save();renderHud();
+ save(false);renderHud();
+ if(state.ending){showCurrentEnding();return;}
+ const showReport=()=>{openPanel('calendar-modal');reportMode=true;renderMonthReport(res,before);};
+ if(!showGraceEvent(showReport))renderMonthReport(res,before);
+}
+function renderMonthReport(res,before){
  $('calendar-stage').textContent='MONTHLY REPORT';
  $('calendar-title').textContent=res.month+'월 활동 결과';
  const weeks=res.report.weeks.map((w,i)=>'<div class="report-week"><strong>'+(i+1)+'주 · '+w.icon+' '+w.name+'</strong><small>'+(deltas(w.delta).join('<br>')||'능력치 유지')+'</small></div>').join('');
- $('calendar-body').innerHTML='<div class="report-panel"><div class="report-weeks">'+weeks+'</div><h3>최종 능력치</h3>'+deltaRows(before,state.stats)+'<p>'+ (res.midterm?'4월 일정을 마쳤어. 이제 12반에서 중간고사를 치를 시간이야.':res.finished?'7개 스테이지의 기본 육성 일정이 모두 완료됐어.':'다음은 '+L.monthFor(state.stage)+'월이야. 다시 학교를 탐방할 수 있어.')+'</p><button id="report-return" class="primary">'+(res.midterm?'중간고사 시작':res.finished?'학교 탐방으로 돌아가기':L.monthFor(state.stage)+'월 탐방 시작')+'</button></div>';
- $('report-return').addEventListener('click',()=>{plan=[...L.DEFAULT_PLAN];if(state.midterm?.status==='exam')examUI.openExam();else if(sportsPending())sportsUI.open();else if(tripPending())extra.park();else if(state.finished)extra.finish();else closePanel()});
+ const message=res.midterm?'4월 일정을 마쳤어. 중간고사를 치르고 이의제기를 완료한 뒤 5월로 넘어갈 수 있어.':res.final?'11월 기말고사를 치를 시간이야.':res.finished?L.MAX_STAGE+'개월의 육성 일정이 모두 완료됐어. 마지막 선택으로 이동해요.':state.stage===6?'다음은 8월이야. 다음 달(9월)은 현장체험학습! 8월 일정을 마칠 때 50초 추가 영입 기회가 한 번 주어져.':'다음은 '+L.monthFor(state.stage)+'월이야. 다시 학교를 탐방할 수 있어.';
+ const label=res.midterm?'중간고사 시작':res.final?'기말고사 시작':res.finished?'마지막 선택으로':'탐방 시작';
+ $('calendar-body').innerHTML='<div class="report-panel"><div class="report-weeks">'+weeks+'</div><h3>최종 능력치</h3>'+deltaRows(before,state.stats)+'<p>'+message+'</p><button id="report-return" class="primary">'+label+'</button></div>';
+ $('report-return').addEventListener('click',resumeProgress);
 }
 function openCalendar(){
- if(sportsPending()){sportsUI.open();return;}if(tripPending()){extra.park();return;}
- if(!state.introComplete||state.ending)return;
- if(state.midterm?.status==='exam'){examUI.openExam();return}
+ if(!state.introComplete||state.ending||state.tripPrep?.active)return;
+ if(state.graceEvent||state.finished||state.midterm?.status==='exam'||sportsPending()||tripPending()){resumeProgress();return;}
  openPanel('calendar-modal');reportMode=false;
- if(state.finished){
-   $('calendar-stage').textContent='STAGE 07 / 07';$('calendar-title').textContent='육성 기록';
-   $('calendar-body').innerHTML='<div class="report-panel"><h3>7개월 육성 완료</h3>'+deltaRows(L.initial().stats,state.stats)+'<p>최종 스테이터스 · 소지금 '+formatWon(state.money)+' · 동료 '+L.counts(state).allies+'명 · 따까리 '+L.counts(state).henchmen+'명</p><button class="primary" id="report-return">탐방으로 돌아가기</button></div>';
-   $('report-return').addEventListener('click',()=>closePanel());return;
+ if(state.stage===2&&state.aprilScheduleDone){
+  $('calendar-stage').textContent='4월 · 시험 기간';$('calendar-title').textContent='4월 일정 완료';
+  $('calendar-body').innerHTML='<div class="report-panel"><p>4월 스케줄과 중간고사가 완료되었어요. 5월로 넘어가면 중간고사 이의제기는 마감됩니다.</p><button class="primary" id="run-month">5월로 넘어가기</button></div>';
+  $('run-month').addEventListener('click',requestMonth);$('run-month').focus({preventScroll:true});return;
  }
- renderCalendar();
- $('calendar-body').querySelector('select')?.focus({preventScroll:true});
+ renderCalendar();$('calendar-body').querySelector('select')?.focus({preventScroll:true});
 }
 $('calendar-open').addEventListener('click',openCalendar);
-$('calendar-close').addEventListener('click',()=>{if(reportMode)plan=[...L.DEFAULT_PLAN];if(state.midterm?.status==='exam')examUI.openExam();else if(sportsPending())sportsUI.open();else if(tripPending())extra.park();else if(state.finished)extra.finish();else closePanel()});
+$('calendar-close').addEventListener('click',()=>{if(panel==='calendar-modal')resumeProgress()});
 function openRoster(){
  if(!state.introComplete||state.ending)return;
  openPanel('ally-modal');
@@ -258,7 +375,7 @@ $('dropout-open').addEventListener('click',()=>{
  if(!L.beginDropout(state))return;
  save();renderHud();openDropout();
 });
-window.addEventListener('keydown',e=>{if(e.key==='Escape'&&panel){e.preventDefault();if(panel==='guide-screen'){closeGuide();return}if(panel==='wardrobe-modal'){finishWardrobe(false);return}if(panel==='vendor-modal'&&!$('vendor-rob-confirm').hidden){cancelRobbery();return}if(panel==='battle-modal'||panel==='math-modal'){examUI.requestExit();return}if(panel==='title-screen'||panel==='notice-screen'||panel==='extra-modal'||panel==='sports-modal'||panel==='dropout-modal'||panel==='ending-reveal-modal'||panel==='exam-modal'||(panel==='intro-modal'&&!teacherChat))return;if(panel==='calendar-modal'&&state.midterm?.status==='exam'){examUI.openExam();return}if(panel==='reset-modal'){cancelReset();return}if(reportMode)plan=[...L.DEFAULT_PLAN];closePanel()}});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&panel){e.preventDefault();if(panel==='mala-modal'){if(!state.workShift){malaUI.stop();leaveOutside();}return}if(panel==='guide-screen'){closeGuide();return}if(panel==='wardrobe-modal'){finishWardrobe(false);return}if(panel==='vendor-modal'&&!$('vendor-rob-confirm').hidden){cancelRobbery();return}if(panel==='battle-modal'||panel==='math-modal'){examUI.requestExit();return}if(panel==='title-screen'||panel==='notice-screen'||panel==='extra-modal'||panel==='sports-modal'||panel==='dropout-modal'||panel==='ending-reveal-modal'||panel==='exam-modal'||(panel==='intro-modal'&&!teacherChat))return;if(panel==='final-choice-modal'||panel==='grace-modal')return;if(panel==='advance-modal'){if(advanceKind!=='trip')closePanel();return}if(panel==='calendar-modal'){resumeProgress();return}if(panel==='reset-modal'){cancelReset();return}if(reportMode)plan=[...L.DEFAULT_PLAN];closePanel()}});
 let wardrobeDraft=Style.normalizeOutfit(),wardrobeFace='down',wardrobeOnboarding=false,wardrobePreviousBottom='skirt';
 function renderWardrobe(){
  const canvas=$('wardrobe-preview'),ctx=canvas.getContext('2d');
@@ -282,7 +399,7 @@ function finishWardrobe(apply){
  if(panel!=='wardrobe-modal')return;
  if(apply||wardrobeOnboarding){L.setOutfit(state,apply?wardrobeDraft:state.outfit);save();renderHud()}
  const first=wardrobeOnboarding;wardrobeOnboarding=false;
- if(first&&state.midterm?.status==='exam')examUI.openExam();else if(first&&sportsPending())sportsUI.open();else if(first&&tripPending())extra.park();else if(first&&state.finished)extra.finish();else closePanel();
+ if(first&&state.midterm?.status==='exam')examUI.openExam();else if(first&&sportsPending())sportsUI.open();else if(first&&tripPending())extra.park();else if(first&&state.finished)showFinalChoice();else closePanel();
 }
 for(const t of Style.TOPS)$('outfit-top-'+t.id).addEventListener('click',()=>{
  if(wardrobeDraft.top!=='gym')wardrobePreviousBottom=wardrobeDraft.bottom;
@@ -329,12 +446,29 @@ $('intro-form').addEventListener('submit',e=>{
 });
 $('teacher-link').addEventListener('click',()=>GameMap.approachNpc(L.HOMEROOM_TEACHER.id));
 const tripPending=()=>!state.ending&&state.stage>=7&&!state.trip?.done;
-const extra=createExtra({getState:()=>state,openPanel,closePanel,save,renderHud,revealEnding});
+const extra=createExtra({getState:()=>state,openPanel,closePanel,save,renderHud,revealEnding,onPresidentReturn:()=>state.finished?showFinalChoice():closePanel()});
 const sportsPending=()=>!state.ending&&state.stage>=5&&!state.sports?.done;
 const sportsUI=createSportsUI({getState:()=>state,openPanel,closePanel,save,renderHud});
 const examUI=createExamUI({getState:()=>state,openPanel,closePanel,save,renderHud});
+function leaveOutside(){if(state.finished)showFinalChoice();else closePanel();}
+function openOutside(){
+ if(L.workAvailability(state))return;
+ malaUI.open();
+}
+const malaUI=MalaGame.createUI({
+ getState:()=>state,openPanel,save,canWork:L.workAvailability,workGoal:L.WORK_KING_TARGET,
+ startWork:()=>L.startWork(state),previewResult:()=>L.previewWork(state),
+ onFinish:(statChanges)=>{
+  const result=L.finishWork(state,state.workShift?.id);if(!result.ok)return;
+  save(false);renderHud();
+  if(state.ending)showCurrentEnding();else leaveOutside();
+ },
+ onLeave:leaveOutside
+});
+$('outside-link').addEventListener('click',()=>{if(!L.workAvailability(state))GameMap.approachNpc(L.SCHOOL_EXIT.id);});
 $('math-link').addEventListener('click',()=>GameMap.approachNpc(L.MATH_TEACHER.id));
-const crown=document.createElement('button');crown.textContent='학생회장 찾아가기';crown.className='primary';crown.onclick=()=>{if(state.stage>=10&&state.stats[2]>=80&&state.stats[4]>=80)extra.fight('president');else alert('12월 · 명성 및 근력 80 이상 필요')};document.querySelector('.header-actions').append(crown);
+$('social-link').addEventListener('click',()=>GameMap.approachNpc(L.SOCIAL_TEACHER.id));
+const crown=document.createElement('button');crown.textContent='학생회장 찾아가기';crown.className='primary';crown.onclick=()=>{if(L.canChallengePresident(state))extra.fight('president');else alert('12월 마지막 일정 완료 후 · 명성 및 근력 80 이상 필요 (현재 근력 '+state.stats[2]+', 명성 '+state.stats[4]+')')};document.querySelector('.header-actions').append(crown);
 $('scores-open').addEventListener('click',examUI.openScores);
 window.GameLifeUI={openNpc,playerOutfit:()=>state.outfit,playerName:()=>state.playerName,isAlly:id=>!!state.npcs[id]?.ally,role:id=>state.npcs[id]?.ally?relation(state.npcs[id]):null};
 function updateGuideHint(){
@@ -426,7 +560,7 @@ function startConfirmed(){
  if(panel!=='notice-screen'||sceneTransitioning)return;
  return sceneTransition(()=>{
   closePanel(false);
-  if(state.ending==='dropout')openDropout();else if(state.ending)extra.show();else if(!state.introComplete)openIntro();else if(!state.wardrobeReady)openWardrobe(true);else if(state.midterm?.status==='exam')examUI.openExam();else if(sportsPending())sportsUI.open();else if(tripPending())extra.park();else if(state.finished)extra.finish();
+  if(state.ending)showCurrentEnding();else if(!state.introComplete)openIntro();else if(!state.wardrobeReady)openWardrobe(true);else if(state.graceEvent||state.tripPrep?.active||state.workShift||state.midterm?.status==='exam'||sportsPending()||tripPending()||state.finished)resumeProgress();else GameMap.resume();
  });
 }
 // One guide, shared between the title and free exploration.
@@ -443,7 +577,7 @@ function setGuidePage(index){
  $('guide-scroll').scrollTop=0;
 }
 function canOpenGuide(){
- return panel==='title-screen'||(panel===null&&state.introComplete&&!state.ending);
+ return panel==='title-screen'||(panel===null&&state.introComplete&&!state.ending&&!state.tripPrep?.active);
 }
 function openGuide(){
  if(sceneTransitioning||!canOpenGuide())return;

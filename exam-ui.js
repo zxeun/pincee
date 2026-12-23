@@ -1,15 +1,23 @@
 'use strict';
 window.createExamUI=function({getState,openPanel,closePanel,save,renderHud}){
  const E=Midterm,L=SchoolLife,$=id=>document.getElementById(id);
- let appealConfirmOpen=false,exitSource=null,previousFocus=null;
- const appealLocked=e=>e?.appeal==='won'||e?.appeal==='abandoned';
+ let appealConfirmOpen=false,exitSource=null,previousFocus=null,reviewingFirst=false,teacherTarget=null;
+ // The current exam remains stored in midterm; review/appeal of the earlier exam
+ // uses a view with its own record so the two results cannot overwrite one another.
+ function examState(){const st=getState();if(teacherTarget===2&&!st.finalStarted)return {...st,midterm:null};if((teacherTarget===1||reviewingFirst)&&st.finalStarted)return {...st,midterm:st.firstExam||null};return st;}
+ function openLatestScores(){reviewingFirst=false;openScores();}
+ function openFirstScores(){const st=getState();if(st.finalStarted&&st.firstExam?.status==='report'){reviewingFirst=true;openScores();}}
+
+ const appealLocked=e=>!E.appealAllowed(examState(),e);
+ const appealExpired=e=>e?.status==='report'&&(e.appeal==='expired'||!E.inAppealMonth(examState(),e));
  const numberChars=['①','②','③','④','⑤'];
  function openExam(){
-  if(getState().midterm?.status!=='exam')return;
+  teacherTarget=null;reviewingFirst=false;
+  if(examState().midterm?.status!=='exam')return;
   GameMap.homeForExam();openPanel('exam-modal');renderExam();
  }
  function renderExam(){
-  const e=getState().midterm,i=e.index,s=E.SUBJECTS[i];
+  const e=examState().midterm,i=e.index,s=E.SUBJECTS[i];
   $('exam-title').textContent=(e.target===2?'11월 기말고사':'4월 중간고사')+' · '+s.name;
   $('exam-progress').innerHTML=E.SUBJECTS.map((a,j)=>'<span class="'+(j<i?'done':j===i?'active':'')+'">'+(j<i?'✓ ':'')+a.name+'</span>').join('');
   $('exam-info').textContent='공부 '+e.info.studied+'/'+e.info.total+'주 ('+Math.round(e.info.ratio*100)+'%) · 지능 '+e.info.intel+' · 자동 정답 '+e.info.auto+'/5문항';
@@ -28,43 +36,50 @@ window.createExamUI=function({getState,openPanel,closePanel,save,renderHud}){
   $('exam-submit').onclick=()=>{if(!E.submit(e))return;save();renderHud();if(e.status==='report')openScores();else{renderExam();$('exam-panel').scrollTop=0}};
  }
  function openScores(){
-  const st=getState(),e=st.midterm;if(e?.status!=='report')return;
+  teacherTarget=null;
+  const st=examState(),e=st.midterm;if(e?.status!=='report')return;
   openPanel('scores-modal');
+  $('score-exam-switch').hidden=!st.finalStarted||st.firstExam?.status!=='report';
+  $('score-exam-first').setAttribute('aria-pressed',String(reviewingFirst));
+  $('score-exam-final').setAttribute('aria-pressed',String(!reviewingFirst));
   $('scores-title').textContent=e.target===2?'11월 기말고사 성적표':'4월 중간고사 성적표'; $('scores-name').textContent='1학년 12반 · '+(st.playerName||'신입생');
   $('scores-body').innerHTML=E.SUBJECTS.map((s,i)=>{
    const score=e.scores[i],grade=E.grade(score),math=i===(e.target??1);
-   const note=math?(e.appeal==='won'?'이의제기 반영 완료':e.appeal==='abandoned'?'이의제기 포기 · 정정 불가':score===79?'채점 보류 · 이의제기 가능':'이의제기 가능'):'';
+   const note=math?(e.appeal==='won'?'이의제기 반영 완료':e.appeal==='abandoned'?'이의제기 포기 · 정정 불가':appealExpired(e)?'이의제기 기간 종료 · 성적 확정':score===79?'채점 보류 · 이의제기 가능':'이의제기 가능'):'';
    return '<tr class="'+(math?'math-score':'')+'"><th scope="row">'+s.name+'</th><td><strong>'+score+'</strong>점 '+(note?'<small>'+note+'</small>':'')+'</td><td><span class="grade-badge grade-'+grade+'">'+grade+'등급</span></td></tr>';
   }).join('');
   $('scores-average').textContent=(e.scores.reduce((a,b)=>a+b,0)/5).toFixed(1)+'점';
-  $('scores-note').textContent=(e.lucky?'🏆 찍신 업적 달성! · ':'')+(e.appeal==='won'?'선생님과의 대결에서 이겨 점수가 정정됐어.':e.appeal==='abandoned'?'이 시험의 이의제기를 포기하여 점수가 확정되었어요. 다시 정정할 수 없어요.':(e.target===2?'사회 1등급은 이의제기에 성공해야 받을 수 있어.':'수학 1등급은 이의제기에 성공해야 받을 수 있어. 수학 선생님은 9반에 계셔.'));
-  $('scores-appeal').textContent=e.appeal==='won'?'이의제기 완료 ✓':e.appeal==='abandoned'?'이의제기 포기 · 정정 불가':(e.target===2?'사회 이의제기 · 사회 선생님 만나기':'수학 이의제기 · 9반 선생님 만나기');
+  $('scores-note').textContent=(e.lucky?'🏆 찍신 업적 달성! · ':'')+(e.appeal==='won'?'선생님과의 대결에서 이겨 점수가 정정됐어.':e.appeal==='abandoned'?'이 시험의 이의제기를 포기하여 점수가 확정되었어요. 다시 정정할 수 없어요.':appealExpired(e)?'정기고사 이의제기 기간이 끝나 성적이 확정되었어요.':(e.target===2?'사회 1등급은 이의제기에 성공해야 받을 수 있어. 사회 선생님은 교무실에 계셔.':'수학 1등급은 이의제기에 성공해야 받을 수 있어. 수학 선생님은 9반에 계셔.'));
+  $('scores-appeal').textContent=e.appeal==='won'?'이의제기 완료 ✓':e.appeal==='abandoned'?'이의제기 포기 · 정정 불가':appealExpired(e)?'이의제기 기간 종료 · 성적 확정':(e.target===2?'사회 이의제기 · 교무실 선생님 만나기':'수학 이의제기 · 9반 선생님 만나기');
   $('scores-appeal').disabled=appealLocked(e);
   (appealLocked(e)?$('scores-return'):$('scores-appeal')).focus({preventScroll:true});
  }
+ $('score-exam-first').onclick=openFirstScores;
+ $('score-exam-final').onclick=openLatestScores;
  $('scores-close').onclick=() => closePanel();
  $('scores-return').onclick=()=>closePanel();
  $('scores-appeal').onclick=()=>{
-  const e=getState().midterm;if(e?.status!=='report'||appealLocked(e))return;
-  if(e.appeal!=='requested')e.appeal='requested';save();closePanel();if(e.target===2)openTeacher();else GameMap.approachNpc(L.MATH_TEACHER.id);
+  const e=examState().midterm;if(e?.status!=='report'||appealLocked(e))return;
+  if(e.appeal!=='requested')e.appeal='requested';save();closePanel();GameMap.approachNpc(e.target===2?L.SOCIAL_TEACHER.id:L.MATH_TEACHER.id);
  };
- function openTeacher(){
-  const e=getState().midterm;
-  if(!appealLocked(e)&&e?.battle?.status==='active'){if(e.target===2&&e.battle.phase!==3)E.startBattle(getState());openBattle();return}
-  openPanel('math-modal');$('math-modal').querySelector('h2').textContent=e?.target===2?'사회 선생님':'수학 선생님';$('math-modal').querySelector('.math-art').style.backgroundImage=e?.target===2?'url(assets/social.webp)':'';
-  $('math-chat').textContent=e?.appeal==='won'?'채점 점수는 정정했다. 앞으로도 열심히 공부하도록.':e?.appeal==='abandoned'?'이의제기를 포기했으니 이번 시험 성적은 확정이야.':e?.status==='report'?(e.target===2?'사회 점수에 이의가 있다고? 국기를 맞혀 봐.':'수학 점수에 이의가 있다고? 어디, 네 풀이와 근거를 직접 보여 줘.'):'수학 수업 열심히 들어. 중간고사 준비는 잘 되어 가니?';
+ function openTeacher(target=1){
+  teacherTarget=target===2?2:1;reviewingFirst=teacherTarget===1&&!!getState().finalStarted;
+  const e=examState().midterm;
+  if(!appealLocked(e)&&e?.battle?.status==='active'){if(e.target===2&&e.battle.phase!==3)E.startBattle(examState());openBattle();return}
+  openPanel('math-modal');const social=teacherTarget===2;const title=social?'사회 선생님':'수학 선생님';$('math-modal').querySelector('h2').textContent=title;$('teacher-room').textContent=social?'교무실':'9반';$('math-modal').querySelector('section').setAttribute('aria-label',title+'과 대화');const art=$('math-modal').querySelector('.math-art');art.style.backgroundImage=social?'url(assets/social.webp)':'';art.setAttribute('aria-label',title+' 컨셉아트');
+  $('math-chat').textContent=e?.appeal==='won'?'채점 점수는 정정했다. 앞으로도 열심히 공부하도록.':e?.appeal==='abandoned'?'이의제기를 포기했으니 이번 시험 성적은 확정이야.':appealExpired(e)?'이의제기 기간은 끝났어. 성적은 확정이야.':e?.status==='report'?(e.target===2?'사회 점수에 이의가 있다고? 국기를 맞혀 봐.':'수학 점수에 이의가 있다고? 어디, 네 풀이와 근거를 직접 보여 줘.'):(social?'사회 수업 열심히 듣고 있니? 11월 기말고사도 잘 준비해.':'수학 수업 열심히 들어. 중간고사 준비는 잘 되어 가니?');
   $('math-fight').hidden=e?.status!=='report'||appealLocked(e);
   $('math-fight').textContent=e?.appeal==='lost'?'다시 이의제기 전투':'이의제기 전투 시작';
   $('math-fight').focus({preventScroll:true});if($('math-fight').hidden)$('math-close').focus({preventScroll:true});
  }
  $('math-close').onclick=()=>requestExit();
- $('math-fight').onclick=()=>{if(E.startBattle(getState())){save();openBattle()}};
+ $('math-fight').onclick=()=>{if(E.startBattle(examState())){save();openBattle()}};
  function openBattle(){
-  if(appealLocked(getState().midterm)||!getState().midterm?.battle)return;
+  if(appealLocked(examState().midterm)||!examState().midterm?.battle)return;
   openPanel('battle-modal');renderBattle();
  }
  function renderBattle(){
-  const st=getState(),e=st.midterm,b=e.battle; if(!b.phase&&b.status==='active'){b.phase=1;} $('battle-title').textContent=b.phase===2?'PHASE 2 · 재드래곤':'PHASE 1 · 이재용'; $('battle-modal').querySelector('.battle-teacher strong').textContent=b.phase===2?'재드래곤':'이재용';
+  const st=examState(),e=st.midterm,b=e.battle; if(!b.phase&&b.status==='active'){b.phase=1;} $('battle-title').textContent=b.phase===2?'PHASE 2 · 재드래곤':'PHASE 1 · 이재용'; $('battle-modal').querySelector('.battle-teacher strong').textContent=b.phase===2?'재드래곤':'이재용';
   if(e.target===2){$('battle-title').textContent='국기 퀴즈 · 사회 선생님';$('battle-modal').querySelector('.battle-teacher strong').textContent='사회 선생님';}$('battle-modal').querySelector('.math-art').style.backgroundImage=e.target===2?'url(assets/social.webp)':''; $('battle-player').textContent=st.playerName||'신입생';
   $('battle-turn').textContent='TURN '+(b.turn+1);
   $('battle-hp').textContent=b.hp+' / '+b.maxHp;
@@ -116,7 +131,7 @@ window.createExamUI=function({getState,openPanel,closePanel,save,renderHud}){
   }
   function requestExit(){
    if(appealConfirmOpen){dismissConfirmation();return;}
-   const e=getState().midterm,source=!$('battle-modal').hidden?'battle-modal':'math-modal';
+   const e=examState().midterm,source=!$('battle-modal').hidden?'battle-modal':'math-modal';
    if(!e||e.status!=='report'||appealLocked(e)||(source==='math-modal'&&e.appeal==='none')){closePanel();return;}
    exitSource=source;previousFocus=document.activeElement;appealConfirmOpen=true;
    $(source).querySelector('section').inert=true;
@@ -128,9 +143,9 @@ window.createExamUI=function({getState,openPanel,closePanel,save,renderHud}){
   $('appeal-keep').onclick=dismissConfirmation;
   $('appeal-abandon').onclick=()=>{
    if(!appealConfirmOpen)return;
-   if(E.abandonAppeal(getState())){generation++;dismissConfirmation();save();renderHud();openScores();}
+   if(E.abandonAppeal(examState())){generation++;dismissConfirmation();save();renderHud();openScores();}
    else{dismissConfirmation();closePanel();}
   };
   $('battle-exit').onclick=requestExit;
-  return {openExam,openScores,openTeacher,openBattle,requestExit};
+  return {openExam,openScores:openLatestScores,openTeacher,openBattle,requestExit};
 };

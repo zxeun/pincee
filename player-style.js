@@ -10,6 +10,15 @@ function normalizeOutfit(o){
 }
 function validOutfit(o){if(!o||typeof o!=='object')return false;const n=normalizeOutfit(o);return n.top===o.top&&n.bottom===o.bottom}
 function label(o){o=normalizeOutfit(o);return o.top==='gym'?'남색 체육복 세트':TOPS.find(t=>t.id===o.top).name+' · '+BOTTOMS.find(b=>b.id===o.bottom).name}
+// Three-pixel representation of the reference embroidered crest, adapted to
+// the low-resolution map sprite: brown ground, silver crown/laurel, green center.
+function drawSchoolCrest(ctx,x,y,scale=1){
+ const palette={b:'#493b43',s:'#e3e0dc',g:'#47aa68',r:'#ac5263'};
+ const pattern=['bsb','srs','sgs','bsb'];
+ for(let row=0;row<pattern.length;row++)for(let col=0;col<pattern[row].length;col++){
+  ctx.fillStyle=palette[pattern[row][col]];ctx.fillRect(x+col*scale,y+row*scale,scale,scale);
+ }
+}
 // Original compact RPG-style sprite. The head is just over one third of the
 // visible height; shoulders, waist, arms and legs are distinct silhouette shapes.
 function draw(ctx,x,y,outfit,face='down',step=0,scale=1){
@@ -151,7 +160,9 @@ function draw(ctx,x,y,outfit,face='down',step=0,scale=1){
   r(10,10,1,4,hairMid);r(21,10,1,4,hairMid);
   r(8,14,2,6,hair);r(22,14,2,6,hair);pix(9,15,hairLight);pix(22,16,hairMid);
  }
+ // The crest belongs on the left chest; never draw it on a back view or non-uniform outfit.
+ if(uniform&&(face==='down'||face==='left'))drawSchoolCrest(ctx,x+(face==='left'?11:18)*scale,y+20*scale,scale);
 }
-const api={TOPS,BOTTOMS,DEFAULT_OUTFIT,normalizeOutfit,validOutfit,label,draw};
+const api={TOPS,BOTTOMS,DEFAULT_OUTFIT,normalizeOutfit,validOutfit,label,draw,drawSchoolCrest};
 if(typeof module!=='undefined')module.exports=api;else root.PlayerStyle=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

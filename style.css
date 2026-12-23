@@ -352,3 +352,5 @@
 .robbery-limit{font-size:13px;color:#cdbecb;margin:10px 0}
 .robbery-actions{display:flex;gap:9px;margin-top:15px}.robbery-actions button{flex:1}
 @media(max-width:460px){.vendor-rob-confirm h3{font-size:19px}.robbery-summary{gap:6px}.robbery-summary>div{padding:11px 8px}.robbery-summary small,.vendor-rob-hint{font-size:11px}.vendor-rob-action{font-size:14px}}
+/* v28: show the independent field-trip win/loss totals on one line. */
+#trip-progress{grid-template-columns:repeat(3,minmax(0,1fr))}

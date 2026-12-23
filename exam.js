@@ -33,41 +33,48 @@ const SUBJECTS=[
 ['다음 중 올바른 문장은?',['He are here.','They is ready.','I am a student.','She be kind.','We was late.'],3]]}
 ];
 const grade=score=>score>=80?1:score>=60?2:score>=40?3:score>=20?4:5;
-function studyInfo(state){
- const slots=state.history.filter(h=>h.stage===1||h.stage===2).flatMap(h=>Array.isArray(h.plan)?h.plan:[]);
+function studyInfo(state,target=1){
+ const slots=state.history.filter(h=>target===2?(h.stage>=3&&h.stage<=8):(h.stage===1||h.stage===2)).flatMap(h=>Array.isArray(h.plan)?h.plan:[]);
  const studied=slots.filter(x=>x==='study').length,ratio=slots.length?studied/slots.length:0;
  const intel=Math.max(0,Math.min(100,state.stats[0]));
- const auto=intel>=80?5:0;
+ const auto=intel>=80?5:intel>=70?4:intel>=60?3:intel>=50?2:intel>=40?1:0;
  return {studied,total:slots.length,ratio,intel,auto};
 }
-function create(state){
+function create(state,target=1){
  const answers=SUBJECTS.map(()=>Array.from({length:5},()=>1+Math.floor(Math.random()*5)));
- const info=studyInfo(state),locked=SUBJECTS.map((s,i)=>Array.from({length:5},(_,j)=>(j+i)%5<info.auto));
- return {answers,lucky:false,status:'exam',index:0,info,locked,marks:SUBJECTS.map((s,i)=>s.questions.map((q,j)=>locked[i][j]?answers[i][j]:null)),scores:SUBJECTS.map(()=>null),rawScores:SUBJECTS.map(()=>null),appeal:'none',battle:null};
+ const info=studyInfo(state,target),locked=SUBJECTS.map((s,i)=>Array.from({length:5},(_,j)=>(j+i)%5<info.auto));
+ return {target,answers,lucky:false,status:'exam',index:0,info,locked,marks:SUBJECTS.map((s,i)=>s.questions.map((q,j)=>locked[i][j]?answers[i][j]:null)),scores:SUBJECTS.map(()=>null),rawScores:SUBJECTS.map(()=>null),appeal:'none',battle:null};
 }
 function valid(e){
  if(e===null)return true;
- return !!e&&['exam','report'].includes(e.status)&&Number.isInteger(e.index)&&e.index>=0&&e.index<=5&&e.info&&Number.isInteger(e.info.auto)&&e.info.auto>=0&&e.info.auto<=5&&Array.isArray(e.locked)&&e.locked.length===5&&Array.isArray(e.marks)&&e.marks.length===5&&e.marks.every((row,i)=>Array.isArray(row)&&row.length===5&&Array.isArray(e.locked[i])&&e.locked[i].length===5&&row.every((v,j)=>(v===null||Number.isInteger(v)&&v>=1&&v<=5)&&(!e.locked[i][j]||v===(e.answers?.[i]?.[j]??SUBJECTS[i].questions[j][2]))))&&Array.isArray(e.scores)&&e.scores.length===5&&e.scores.every(x=>x===null||Number.isInteger(x)&&x>=0&&x<=100)&&Array.isArray(e.rawScores)&&e.rawScores.length===5&&e.rawScores.every(x=>x===null||Number.isInteger(x)&&x>=0&&x<=100)&&['none','requested','won','lost','abandoned'].includes(e.appeal)&&((e.status==='exam'&&e.index<5)||(e.status==='report'&&e.index===5&&e.scores.every(x=>x!==null)))&&(e.appeal==='won'||e.scores[e.target??1]===null||e.scores[e.target??1]<80);
+ return !!e&&['exam','report'].includes(e.status)&&Number.isInteger(e.index)&&e.index>=0&&e.index<=5&&e.info&&Number.isInteger(e.info.auto)&&e.info.auto>=0&&e.info.auto<=5&&Array.isArray(e.locked)&&e.locked.length===5&&Array.isArray(e.marks)&&e.marks.length===5&&e.marks.every((row,i)=>Array.isArray(row)&&row.length===5&&Array.isArray(e.locked[i])&&e.locked[i].length===5&&row.every((v,j)=>(v===null||Number.isInteger(v)&&v>=1&&v<=5)&&(!e.locked[i][j]||v===(e.answers?.[i]?.[j]??SUBJECTS[i].questions[j][2]))))&&Array.isArray(e.scores)&&e.scores.length===5&&e.scores.every(x=>x===null||Number.isInteger(x)&&x>=0&&x<=100)&&Array.isArray(e.rawScores)&&e.rawScores.length===5&&e.rawScores.every(x=>x===null||Number.isInteger(x)&&x>=0&&x<=100)&&['none','requested','won','lost','abandoned','expired'].includes(e.appeal)&&((e.status==='exam'&&e.index<5)||(e.status==='report'&&e.index===5&&e.scores.every(x=>x!==null)))&&(e.appeal==='won'||e.scores[e.target??1]===null||e.scores[e.target??1]<80);
 }
 function mark(e,q,choice){
  if(!e||e.status!=='exam'||!Number.isInteger(q)||q<0||q>=5||!Number.isInteger(choice)||choice<1||choice>5||e.locked[e.index][q])return false;
  e.marks[e.index][q]=choice;return true;
 }
+// Only completely guessed exams qualify, based on three actual first-grade subjects
+// at submission. The disputed subject is capped at 79 until an appeal, so its
+// later corrected grade cannot be mistaken for a lucky guess.
+function earnedLucky(e){return e?.info?.auto===0&&Array.isArray(e.rawScores)&&e.rawScores.filter((score,i)=>i!==(e.target??1)&&score>=80).length>=3;}
 function submit(e){
  if(!e||e.status!=='exam'||e.marks[e.index].includes(null))return false;
  const i=e.index,raw=e.marks[i].reduce((n,a,j)=>n+(a===(e.answers?.[i]?.[j]??SUBJECTS[i].questions[j][2])?20:0),0);
  e.rawScores[i]=raw;e.scores[i]=i===(e.target??1)?Math.min(raw,79):raw;e.index++;
- if(e.index===5){e.status='report';e.lucky=e.info.auto===0&&e.rawScores.every(x=>x===100);}return true;
+ if(e.index===5){e.status='report';e.lucky=earnedLucky(e);}return true;
 }
+function inAppealMonth(state,e=state.midterm){return !!e&&!state.ending&&!state.finished&&state.stage===(e.target===2?9:2);}
+function appealAllowed(state,e=state.midterm){return inAppealMonth(state,e)&&e.status==='report'&&!['won','abandoned','expired'].includes(e.appeal);}
+function expire(e){if(!e||['won','abandoned','expired'].includes(e.appeal))return false;e.appeal='expired';if(e.battle){e.battle.status='expired';e.battle.message='이의제기 기간 종료 · 성적 확정';}return true;}
 const ACTIONS=[{id:'proof',name:'논리 공격',desc:'지능에 비례한 반박'},{id:'paper',name:'시험지 던지기',desc:'근력에 비례한 공격'}];
-function startBattle(state){const e=state.midterm;if(!e||e.status!=='report'||(e.appeal==='won'||e.appeal==='abandoned')||state.ending)return false;if(e.battle?.status==='active'&&e.battle.phase&&(e.target!==2||e.battle.phase===3))return true;const max=65+Math.floor(state.stats[1]*.45);e.appeal='requested';e.battle={status:'active',phase:1,turn:0,hp:max,maxHp:max,resolve:75,maxResolve:75,message:'이재용: 어디 한번 반박해 봐.',gain:0};if(e.target===2){Object.assign(e.battle,{phase:3,resolve:100,maxResolve:100,message:"국기를 보고 국가 이름을 맞혀 봐."});}return true;}
-function abandonAppeal(state){const e=state.midterm;if(!e||e.status!=='report'||e.appeal==='won'||e.appeal==='abandoned'||state.ending)return false;e.appeal='abandoned';if(e.battle){e.battle.status='abandoned';e.battle.message='이의제기를 포기했습니다.';}return true;}
-function finish(state){const e=state.midterm,b=e.battle;if(e.appeal==='abandoned'||b?.status!=='active')return;const before=e.scores[e.target??1];e.scores[e.target??1]=Math.min(100,Math.max(80,e.rawScores[e.target??1],before+20));b.gain=e.scores[e.target??1]-before;e.appeal='won';b.status='won';b.message=e.target===2?'사회 선생님: 인정한다. 점수를 정정해 주마.':'재드래곤: 인정한다… 점수를 정정해 주마!';}
-function hurt(state,n){const e=state.midterm,b=e.battle;if(e.appeal==='abandoned'||b?.status!=='active')return;b.hp=Math.max(0,b.hp-n);if(!b.hp){b.status='lost';e.appeal='lost';b.message='이의제기 실패. 다시 도전할 수 있어.';}}
-function battleAction(state,id){const b=state.midterm?.battle;if(state.midterm?.appeal==='abandoned'||!b||b.status!=='active'||b.phase!==1||!ACTIONS.some(a=>a.id===id))return false;b.turn++;const damage=12+Math.floor(state.stats[id==='proof'?0:2]*.35);b.resolve=Math.max(0,b.resolve-damage);if(!b.resolve){b.phase=2;b.turn=0;b.resolve=b.maxResolve=100;b.hp=Math.min(b.maxHp,b.hp+30);b.mode='dodge';b.message='재드래곤 등장! 수학 기호를 피해라!';}else{hurt(state,8+b.turn%3*2);if(b.status==='active')b.message='공격 -'+damage+' · 반격을 받았다!';}return true;}
-function dodgeDone(state){const b=state.midterm?.battle;if(state.midterm?.appeal==='abandoned'||b?.status!=='active'||b.mode!=='dodge')return;b.mode='attack';b.message='공격 타이밍! 중앙에서 멈춰라.';}
-function timedAttack(state,accuracy){const b=state.midterm?.battle;if(state.midterm?.appeal==='abandoned'||b?.status!=='active'||b.mode!=='attack')return;const damage=Math.round(8+Math.max(0,Math.min(1,accuracy))*32);b.resolve=Math.max(0,b.resolve-damage);if(!b.resolve){finish(state);return;}b.turn++;b.mode='dodge';b.message='공격 -'+damage+' · 다음 탄막을 피해라!';}
-function flagAnswer(state,correct){const b=state.midterm?.battle;if(state.midterm?.appeal==='abandoned'||state.midterm?.target!==2||b?.status!=="active")return; b.turn++;if(correct)b.resolve=Math.max(0,b.resolve-25);else hurt(state,Math.ceil(b.maxHp/4));if(!b.resolve)finish(state);else if(b.turn>=4&&b.status==="active"){b.status="lost";state.midterm.appeal="lost";b.message="다시 도전해 봐.";}}
-const api={abandonAppeal,flagAnswer,SUBJECTS,grade,studyInfo,create,valid,mark,submit,ACTIONS,startBattle,battleAction,hurt,dodgeDone,timedAttack};
+function startBattle(state){const e=state.midterm;if(!appealAllowed(state,e))return false;if(e.battle?.status==='active'&&e.battle.phase&&(e.target!==2||e.battle.phase===3))return true;const max=65+Math.floor(state.stats[1]*.45);e.appeal='requested';e.battle={status:'active',phase:1,turn:0,hp:max,maxHp:max,resolve:75,maxResolve:75,message:'이재용: 어디 한번 반박해 봐.',gain:0};if(e.target===2){Object.assign(e.battle,{phase:3,resolve:100,maxResolve:100,message:"국기를 보고 국가 이름을 맞혀 봐."});}return true;}
+function abandonAppeal(state){const e=state.midterm;if(!appealAllowed(state,e))return false;e.appeal='abandoned';if(e.battle){e.battle.status='abandoned';e.battle.message='이의제기를 포기했습니다.';}return true;}
+function finish(state){const e=state.midterm,b=e.battle;if(!appealAllowed(state,e)||b?.status!=='active')return;const before=e.scores[e.target??1];e.scores[e.target??1]=Math.min(100,Math.max(80,e.rawScores[e.target??1],before+20));b.gain=e.scores[e.target??1]-before;e.appeal='won';b.status='won';b.message=e.target===2?'사회 선생님: 인정한다. 점수를 정정해 주마.':'재드래곤: 인정한다… 점수를 정정해 주마!';}
+function hurt(state,n){const e=state.midterm,b=e.battle;if(!appealAllowed(state,e)||b?.status!=='active')return;b.hp=Math.max(0,b.hp-n);if(!b.hp){b.status='lost';e.appeal='lost';b.message='이의제기 실패. 다시 도전할 수 있어.';}}
+function battleAction(state,id){const b=state.midterm?.battle;if(!appealAllowed(state)||!b||b.status!=='active'||b.phase!==1||!ACTIONS.some(a=>a.id===id))return false;b.turn++;const damage=12+Math.floor(state.stats[id==='proof'?0:2]*.35);b.resolve=Math.max(0,b.resolve-damage);if(!b.resolve){b.phase=2;b.turn=0;b.resolve=b.maxResolve=100;b.hp=Math.min(b.maxHp,b.hp+30);b.mode='dodge';b.message='재드래곤 등장! 수학 기호를 피해라!';}else{hurt(state,8+b.turn%3*2);if(b.status==='active')b.message='공격 -'+damage+' · 반격을 받았다!';}return true;}
+function dodgeDone(state){const b=state.midterm?.battle;if(!appealAllowed(state)||b?.status!=='active'||b.mode!=='dodge')return;b.mode='attack';b.message='공격 타이밍! 중앙에서 멈춰라.';}
+function timedAttack(state,accuracy){const b=state.midterm?.battle;if(!appealAllowed(state)||b?.status!=='active'||b.mode!=='attack')return;const damage=Math.round(8+Math.max(0,Math.min(1,accuracy))*32);b.resolve=Math.max(0,b.resolve-damage);if(!b.resolve){finish(state);return;}b.turn++;b.mode='dodge';b.message='공격 -'+damage+' · 다음 탄막을 피해라!';}
+function flagAnswer(state,correct){const b=state.midterm?.battle;if(!appealAllowed(state)||state.midterm?.target!==2||b?.status!=="active")return; b.turn++;if(correct)b.resolve=Math.max(0,b.resolve-25);else hurt(state,Math.ceil(b.maxHp/4));if(!b.resolve)finish(state);else if(b.turn>=4&&b.status==="active"){b.status="lost";state.midterm.appeal="lost";b.message="다시 도전해 봐.";}}
+const api={earnedLucky,inAppealMonth,appealAllowed,expire,abandonAppeal,flagAnswer,SUBJECTS,grade,studyInfo,create,valid,mark,submit,ACTIONS,startBattle,battleAction,hurt,dodgeDone,timedAttack};
 if(typeof module!=='undefined')module.exports=api;else root.Midterm=api;
 })(typeof window!=='undefined'?window:globalThis);

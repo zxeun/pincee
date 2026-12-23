@@ -453,3 +453,19 @@ kbd{background:linear-gradient(#fffdf5,#f1d5e0);border:1px solid #cb99ad;border-
  .principal-stage.principal-entering,.principal-stage.is-angry,.principal-stage.is-angry .principal-angry{animation:none!important}
  .principal-stage img{transition:none!important}
 }
+
+/* V22: consistent wrap-safe end-of-year and exam navigation controls. */
+.reset-actions,.sports-footer{flex-wrap:wrap}
+.reset-actions button{max-width:100%;white-space:normal}
+.score-exam-switch{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.score-exam-switch button{border:1px solid var(--line);border-radius:9px;background:var(--soft);color:var(--rose-deep);padding:9px 12px;font-weight:750}
+.score-exam-switch button[aria-pressed="true"]{background:var(--ribbon);color:var(--cream);border-color:var(--gold)}
+
+/* August's single real-time recruitment window, visible over NPC dialogue. */
+#trip-prep-banner[hidden]{display:none!important}
+#trip-prep-banner{position:fixed;z-index:100000;top:12px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 14px;padding:9px 18px;border:2px solid #d886ae;border-radius:16px;background:#fff1f7;color:#842e59;box-shadow:0 4px 16px #9b426655;font-size:14px;pointer-events:none;text-align:center}
+#trip-prep-seconds{font-size:18px;font-variant-numeric:tabular-nums;color:#b82464}
+#trip-prep-banner small{color:#865570}
+
+/* v27 special event / schedule warnings */
+.preview-panel .schedule-warning{background:#fff0ee;color:#9a3150;border:1px solid #eabbc8;border-radius:9px;padding:10px;font-weight:700}.preview-panel .schedule-grace,.grace-reward{background:#fce9f3;color:#933961;border:1px solid #eac4dc;border-radius:9px;padding:10px;font-weight:700}.grace-reward{margin:12px 0}.schedule-warning,.schedule-grace{line-height:1.5}

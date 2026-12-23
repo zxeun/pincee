@@ -1,6 +1,6 @@
 'use strict';
 const C=Campus,{W,H,T,grid,rooms,solid,walk,spawn,pathfind,legalStep}=C;
-const NPCS=[...SchoolLife.NPCS,SchoolLife.HOMEROOM_TEACHER,SchoolLife.MATH_TEACHER,SchoolLife.VENDING_NPC];let paused=false,pendingNpc=null;const npcAt=(x,y)=>NPCS.find(n=>n.x===x&&n.y===y);const npcBlock=(x,y)=>!!npcAt(x,y);const adjacent=(p,n)=>Math.abs(p.x-n.x)+Math.abs(p.y-n.y)===1;
+const NPCS=[...SchoolLife.NPCS,SchoolLife.HOMEROOM_TEACHER,SchoolLife.MATH_TEACHER,SchoolLife.SOCIAL_TEACHER,SchoolLife.VENDING_NPC,SchoolLife.SCHOOL_EXIT];let paused=false,pendingNpc=null;const npcAt=(x,y)=>NPCS.find(n=>n.x===x&&n.y===y);const npcBlock=(x,y)=>!!npcAt(x,y);const adjacent=(p,n)=>Math.abs(p.x-n.x)+Math.abs(p.y-n.y)===1;
 const canvas=document.getElementById('game'),mini=document.getElementById('minimap'),mc=mini.getContext('2d');let ctx=canvas.getContext('2d');
 let player={...spawn},visual={...spawn},move=null,route=[],destination=null,face='down',debug=false,visited=new Set(),lastLoc='',lastTime=performance.now(),camera={x:0,y:0},desiredCamera={x:0,y:0},pressed=new Map(),toastTimer=0,stepCount=0;
 const btns=new Map(),deltas={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]},keyDir={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right'};
@@ -25,7 +25,7 @@ function approachNpc(id){
  if(!move&&!route.length){pendingNpc=null;window.GameLifeUI?.openNpc(n.id);return}
  showToast(n.name+'에게 이동 중');canvas.focus({preventScroll:true});
 }
-function tryTalk(){const n=NPCS.find(n=>adjacent(player,n));if(n){pendingNpc=null;window.GameLifeUI?.openNpc(n.id)}else showToast('학생에게 한 칸 더 가까이 다가가세요.')}
+function tryTalk(){const n=NPCS.find(n=>adjacent(player,n));if(n){pendingNpc=null;window.GameLifeUI?.openNpc(n.id)}else showToast('학생이나 외부 출구에 한 칸 더 가까이 다가가세요.')}
 function advance(now){
  if(paused)return;
  let stepTime=now;
@@ -51,8 +51,28 @@ window.addEventListener('keyup',e=>pressed.delete('key:'+e.key.toLowerCase()));
 window.addEventListener('blur',()=>pressed.clear());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pressed.clear()});
 document.querySelectorAll('[data-dir]').forEach(b=>{const id='touch:'+b.dataset.dir;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);setKey(id,b.dataset.dir)});['pointerup','pointercancel','lostpointercapture'].forEach(type=>b.addEventListener(type,()=>pressed.delete(id)))});
-canvas.addEventListener('pointerdown',e=>{const r=canvas.getBoundingClientRect(),x=Math.floor((camera.x+(e.clientX-r.left)*canvas.width/r.width)/T),y=Math.floor((camera.y+(e.clientY-r.top)*canvas.height/r.height)/T);const n=npcAt(x,y)||npcAt(x,y+1);if(n){approachNpc(n.id)}else{goTo({x,y});canvas.focus({preventScroll:true})}});
-mini.addEventListener('pointerdown',e=>{let r=mini.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*W/r.width),y=Math.floor((e.clientY-r.top)*H/r.height);const student=npcAt(x,y);if(student){approachNpc(student.id);return}const room=rooms.find(a=>x>=a.x&&x<a.x+a.w&&y>=a.y&&y<a.y+a.h);if(room)goTo(room.target,room.name);else goTo({x,y})});
+function approachSchoolExit(){
+ if(paused)return;
+ const exitButton=document.getElementById('outside-link');
+ if(exitButton?.disabled){showToast(exitButton.title||'지금은 외부로 나갈 수 없어요.');return;}
+ approachNpc(SchoolLife.SCHOOL_EXIT.id);
+}
+canvas.addEventListener('pointerdown',e=>{
+ const r=canvas.getBoundingClientRect(),wx=camera.x+(e.clientX-r.left)*canvas.width/r.width,wy=camera.y+(e.clientY-r.top)*canvas.height/r.height,exit=SchoolLife.SCHOOL_EXIT;
+ const gx=exit.x*T+16,gy=exit.y*T+16;
+ if(Math.abs(wx-gx)<=38&&wy>=gy-40&&wy<=gy+16){approachSchoolExit();return;}
+ const x=Math.floor(wx/T),y=Math.floor(wy/T),n=npcAt(x,y)||npcAt(x,y+1);
+ if(n){approachNpc(n.id)}else{goTo({x,y});canvas.focus({preventScroll:true})}
+});
+function miniPointer(e){const r=mini.getBoundingClientRect();return {x:(e.clientX-r.left)*mini.width/r.width,y:(e.clientY-r.top)*mini.height/r.height};}
+mini.addEventListener('pointerdown',e=>{
+ const p=miniPointer(e);
+ if(C.miniExitHit(p.x,p.y,SchoolLife.SCHOOL_EXIT)){approachSchoolExit();return;}
+ const x=Math.floor(p.x/4),y=Math.floor(p.y/4),student=npcAt(x,y);
+ if(student){approachNpc(student.id);return}
+ const room=rooms.find(a=>x>=a.x&&x<a.x+a.w&&y>=a.y&&y<a.y+a.h);
+ if(room)goTo(room.target,room.name);else goTo({x,y});
+});
 document.getElementById('debug').addEventListener('click',e=>{debug=!debug;e.currentTarget.setAttribute('aria-pressed',debug);showToast(debug?'빨간색: 통과 불가 · 초록색: 캐릭터':'충돌 영역 표시를 껐어요.');canvas.focus({preventScroll:true})});
 function resetPosition(){pressed.clear();route=[];move=null;destination=null;pendingNpc=null;player={...spawn};visual={...spawn};visited.clear();lastLoc='';updateLocation();updateCamera(true);showToast('12반에서 다시 시작!');canvas.focus({preventScroll:true})}
 document.getElementById('reset').addEventListener('click',()=>{if(!paused)resetPosition()});
@@ -150,6 +170,14 @@ function drawSprite(x,y,walking){
 function drawNpc(n){
  const px=n.x*T+16,py=n.y*T+16;
  ctx.fillStyle='#213a3a50';ctx.beginPath();ctx.ellipse(px,py+11,10,4,0,0,Math.PI*2);ctx.fill();
+ if(n.exit){
+  // Original map exit sign at the south gate; solid NPC tile so E/click works.
+  const y=py-18;
+  rect(px-14,y+2,28,28,'#7b5056');rect(px-11,y+5,22,25,'#f0d9b9');
+  rect(px-9,y+9,18,20,'#9e6a58');rect(px-6,y+11,12,15,'#c5a889');
+  rect(px-2,y+22,4,4,'#572f37');rect(px-17,y,34,7,'#a34350');rect(px-15,y-2,30,3,'#e4a27e');
+  ctx.font='bold 11px system-ui';ctx.textAlign='center';rect(px-38,py-39,76,15,'#a34350');ctx.fillStyle='#fff4da';ctx.fillText('외부로 나가기',px,py-28);return;
+ }
  if(n.vendor){
   const y=py-17;
   // Antenna, vending-display head, and dark business suit.
@@ -175,6 +203,15 @@ function drawNpc(n){
   rect(px-6,y+7,5,3,'#514654');rect(px+1,y+7,5,3,'#514654');rect(px-1,y+8,2,1,'#514654');
   ctx.font='bold 10px system-ui';ctx.textAlign='center';rect(px-23,py-31,46,14,'#8b5682');ctx.fillStyle='#fff5ee';ctx.fillText('수학쌤',px,py-20);return;
  }
+ if(n.social){
+  const y=py-15;
+  rect(px-6,y+26,5,5,'#342c39');rect(px+1,y+26,5,5,'#342c39');
+  rect(px-7,y+18,14,10,'#4f4d62');rect(px-10,y+12,20,10,'#7d7a9a');
+  rect(px-3,y+12,6,4,'#f2e5dd');rect(px-10,y+17,3,6,'#e6bca6');rect(px+7,y+17,3,6,'#e6bca6');
+  rect(px-9,y-1,18,14,'#493e40');rect(px-6,y+3,12,10,'#efc6ad');rect(px-8,y,16,4,'#493e40');
+  rect(px-6,y+7,4,2,'#493e40');rect(px+2,y+7,4,2,'#493e40');rect(px+5,y+17,7,7,'#9fc7cd');rect(px+6,y+18,5,5,'#e8dfae');
+  ctx.font='bold 10px system-ui';ctx.textAlign='center';rect(px-23,py-31,46,14,'#625b91');ctx.fillStyle='#fff5ee';ctx.fillText('사회쌤',px,py-20);return;
+ }
  if(n.teacher){
   const y=py-15;
   rect(px-5,y+26,4,5,'#695364');rect(px+1,y+26,4,5,'#695364');
@@ -192,6 +229,8 @@ function drawNpc(n){
  rect(px-8,y,16,5,hair);rect(px-7,y+3,n.appearance===2?14:5,n.appearance===2?6:5,hair);rect(px+5,y+3,3,5,hair);
  if(n.appearance===1){rect(px-9,y+9,3,8,hair);rect(px+6,y+9,3,8,hair)}
  rect(px-1,y+11,2,1,'#ad7867');
+ // Student NPCs face the viewer; the school crest sits on their left chest.
+ PlayerStyle.drawSchoolCrest(ctx,px+3,y+17);
  const role=window.GameLifeUI?.role(n.id),ally=!!role;ctx.font='bold 10px system-ui';ctx.textAlign='center';
  const short=n.shortName||n.name;const label=ally?role+' · '+short:short;const tw=ctx.measureText(label).width+8;rect(px-tw/2,py-31,tw,14,role==='따까리'?'#945f48':ally?'#6a8165':'#80506c');ctx.fillStyle=role==='따까리'?'#fff0d9':ally?'#effae3':'#fff3ec';ctx.fillText(label,px,py-20);
 }
@@ -211,7 +250,14 @@ const miniTexture=document.createElement('canvas');miniTexture.width=mini.width;
 function drawMini(){mc.drawImage(miniTexture,0,0);
  for(const r of rooms){if(visited.has(r.id)){mc.fillStyle='#52b28b40';mc.fillRect((r.x+1)*4,(r.y+1)*4,(r.w-2)*4,(r.h-2)*4)}mc.fillStyle='#20363b';mc.textAlign='center';mc.font='bold 7px system-ui';mc.fillText(r.kind==='class'?r.name.replace('반',''):r.name,(r.x+r.w/2)*4,(r.y+r.h/2)*4+2)}
  mc.fillStyle='#20363b';mc.textAlign='center';mc.font='bold 7px system-ui';mc.fillText('연결 통로',32*4,19*4);
- for(const n of NPCS){mc.fillStyle=n.vendor?'#8cd7f4':n.teacher?'#e4a5d6':window.GameLifeUI?.role(n.id)==='따까리'?'#f4c089':window.GameLifeUI?.isAlly(n.id)?'#9bf3ab':'#f3a26b';mc.fillRect(n.x*4+1,n.y*4+1,3,3)}
- const px=(visual.x+.5)*4,py=(visual.y+.5)*4;mc.fillStyle='#79364f';mc.fillRect(px-3,py-3,6,6);mc.fillStyle='#ffe2ad';mc.fillRect(px-2,py-2,4,4);mc.strokeStyle='#fff0bf';mc.lineWidth=1;mc.strokeRect(Math.round(camera.x/T*4)+.5,Math.round(camera.y/T*4)+.5,Math.min(mini.width-1,canvas.width/T*4),Math.min(mini.height-1,canvas.height/T*4))}
+ for(const n of NPCS){mc.fillStyle=n.exit?'#fcce55':n.vendor?'#8cd7f4':n.teacher?'#e4a5d6':window.GameLifeUI?.role(n.id)==='따까리'?'#f4c089':window.GameLifeUI?.isAlly(n.id)?'#9bf3ab':'#f3a26b';mc.fillRect(n.x*4+1,n.y*4+1,3,3)}
+ const px=(visual.x+.5)*4,py=(visual.y+.5)*4;mc.fillStyle='#79364f';mc.fillRect(px-3,py-3,6,6);mc.fillStyle='#ffe2ad';mc.fillRect(px-2,py-2,4,4);mc.strokeStyle='#fff0bf';mc.lineWidth=1;mc.strokeRect(Math.round(camera.x/T*4)+.5,Math.round(camera.y/T*4)+.5,Math.min(mini.width-1,canvas.width/T*4),Math.min(mini.height-1,canvas.height/T*4));
+ // Draw above the normal map and camera guide, with a large matching click target.
+ const m=C.miniExitMarker(SchoolLife.SCHOOL_EXIT),disabled=document.getElementById('outside-link')?.disabled;
+ mc.fillStyle=disabled?'#8d807e':'#b64757';mc.fillRect(m.gateX-6,m.gateY-6,12,12);mc.fillRect(m.x,m.y,m.w,m.h);
+ mc.strokeStyle='#fff4d7';mc.lineWidth=1;mc.strokeRect(m.x+.5,m.y+.5,m.w-1,m.h-1);mc.strokeRect(m.gateX-5.5,m.gateY-5.5,11,11);
+ mc.fillStyle='#fff7e9';mc.fillRect(m.gateX-2,m.gateY-3,5,7);
+ mc.font='bold 10px system-ui';mc.textAlign='center';mc.fillText('외부로 나가기',m.x+m.w/2,m.y+16);
+}
 function tick(now){advance(now);updateCamera();draw();drawMini();lastTime=now;requestAnimationFrame(tick)}
 createButtons();updateLocation();new ResizeObserver(resize).observe(canvas);resize();requestAnimationFrame(tick);

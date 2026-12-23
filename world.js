@@ -10,7 +10,7 @@ const box=(x,y,w,h,floor='floor')=>{fill(x,y,w,h,'wall');fill(x+1,y+1,w-2,h-2,fl
 const paths=[
 [0,15,63,9],[0,37,63,2],[0,0,3,H],[60,0,3,H],[29,37,9,29],[0,45,63,2],[27,46,3,20]
 ];paths.forEach(p=>fill(...p,'path'));
-zones.push({name:'후동 복도',x:4,y:12,w:55,h:3},{name:'본동 복도',x:4,y:24,w:55,h:3},{name:'연결 통로',x:28,y:15,w:8,h:9});
+zones.push({name:'학교 정문',x:29,y:62,w:9,h:4},{name:'후동 복도',x:4,y:12,w:55,h:3},{name:'본동 복도',x:4,y:24,w:55,h:3},{name:'연결 통로',x:28,y:15,w:8,h:9});
 function register(name,x,y,w,h,kind,door,target){const r={id:kind==='class'?'class-'+name.replace('반',''):kind,name,x,y,w,h,kind,door,target};rooms.push(r);return r}
 function classroom(n,x,y,dir){
  box(x,y,9,10);
@@ -57,6 +57,14 @@ function locationAt(x,y){const r=roomAt(x,y);if(r)return r.name;const z=zones.fi
 const directions=[[0,-1],[-1,0],[0,1],[1,0]];
 function pathfind(start,end,blocked=()=>false){const allowed=(x,y)=>walk(x,y)&&!blocked(x,y);if(!allowed(end.x,end.y)||!allowed(start.x,start.y))return null;const k=(x,y)=>y*W+x;const prev=new Int32Array(W*H);prev.fill(-2);const s=k(start.x,start.y),e=k(end.x,end.y);prev[s]=-1;let q=[s];for(let i=0;i<q.length;i++){const p=q[i];if(p===e)break;for(const[dX,dY]of directions){const x=p%W+dX,y=Math.floor(p/W)+dY,n=k(x,y);if(allowed(x,y)&&prev[n]===-2){prev[n]=p;q.push(n)}}}if(prev[e]===-2)return null;const path=[];for(let n=e;n!==s;n=prev[n])path.push({x:n%W,y:Math.floor(n/W)});return path.reverse()}
 function legalStep(a,b){return Math.abs(a.x-b.x)+Math.abs(a.y-b.y)===1&&walk(a.x,a.y)&&walk(b.x,b.y)}
-const api={W,H,T,grid,rooms,solid,walk,spawn,roomAt,locationAt,pathfind,legalStep,directions};
+// The mini-map exit marker and its touch target use unscaled canvas coordinates.
+function miniExitMarker(exit){
+ return {gateX:(exit.x+.5)*4,gateY:(exit.y+.5)*4,x:W*4-108,y:H*4-29,w:103,h:25};
+}
+function miniExitHit(x,y,exit){
+ const m=miniExitMarker(exit);
+ return (x>=m.x-5&&x<=m.x+m.w+5&&y>=m.y-5&&y<=m.y+m.h+5)||Math.abs(x-m.gateX)<=12&&Math.abs(y-m.gateY)<=12;
+}
+const api={miniExitMarker,miniExitHit,W,H,T,grid,rooms,solid,walk,spawn,roomAt,locationAt,pathfind,legalStep,directions};
 if(typeof module!=='undefined')module.exports=api;else root.Campus=api;
 })(typeof window!=='undefined'?window:globalThis);
